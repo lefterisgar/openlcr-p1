@@ -8,13 +8,22 @@ The script restores settings before exiting but exits PC Mode at SESSION_END.
 """
 import argparse
 import os
+from pathlib import Path
 import select
 import struct
 import sys
-import termios
 import time
 
-PORT = '/dev/ttyUSB0'
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools import win32serial
+
+WINDOWS = sys.platform == "win32"
+if not WINDOWS:
+    import termios
+
+PORT = None if WINDOWS else '/dev/ttyUSB0'
 
 def crc8(data):
     crc = 0
@@ -34,6 +43,12 @@ def frame(seq, cmd, payload=b''):
 
 class SerialLink:
     def __init__(self, port):
+        self.rx = bytearray()
+        self.seq = 0
+        self.win = None
+        if WINDOWS:
+            self.win = win32serial.WindowsSerial(port).__enter__()
+            return
         self.fd = os.open(port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         a = termios.tcgetattr(self.fd)
         a[0] = 0
@@ -45,13 +60,17 @@ class SerialLink:
         a[6][termios.VMIN] = 0
         a[6][termios.VTIME] = 0
         termios.tcsetattr(self.fd, termios.TCSANOW, a)
-        self.rx = bytearray()
-        self.seq = 0
 
     def close(self):
-        os.close(self.fd)
+        if self.win:
+            self.win.close()
+        else:
+            os.close(self.fd)
 
     def write(self, data):
+        if self.win:
+            self.win.write(data)
+            return
         view = memoryview(data)
         while view:
             try:
@@ -61,6 +80,10 @@ class SerialLink:
                 select.select([], [self.fd], [], 0.1)
 
     def _read_some(self, timeout):
+        if self.win:
+            data = self.win.read(512, timeout)
+            self.rx.extend(data)
+            return bool(data)
         r, _, _ = select.select([self.fd], [], [], timeout)
         if not r:
             return False
@@ -420,8 +443,9 @@ def main():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port', default=PORT,
-                        help='explicit CH341 serial port (default: /dev/ttyUSB0)')
+    parser.add_argument('--port', default=PORT, required=PORT is None,
+                        help='explicit CH341 serial port (Linux default: /dev/ttyUSB0; '
+                             'required on Windows, for example COM3)')
     args = parser.parse_args()
     globals()['PORT'] = args.port
     main()

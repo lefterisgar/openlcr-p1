@@ -131,7 +131,8 @@ def cmd_package(args) -> int:
 def cmd_ports(args) -> int:
     ports = flasher.discover_ports()
     if not ports:
-        print("No /dev/ttyUSB* devices detected. Connect the tester in upgrade mode.")
+        kind = "COM" if flasher.WINDOWS else "/dev/ttyUSB*"
+        print(f"No {kind} devices detected. Connect the tester in upgrade mode.")
         return 0
     for port in ports:
         tag = "  [CH341 candidate; not model identification]" if port.candidate else ""
@@ -180,8 +181,7 @@ def cmd_flash(args) -> int:
     except (OSError, flasher.UpdaterError) as exc:
         print(f"\nERROR: transfer interrupted: {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError):
-            print("Check serial-port permissions (for example, dialout group membership).",
-                  file=sys.stderr)
+            print(flasher.permission_hint(), file=sys.stderr)
         print("The tester may have been written; inspect it before retrying.", file=sys.stderr)
         return 2
 
@@ -232,7 +232,7 @@ def build_parser() -> argparse.ArgumentParser:
     flash_parser = sub.add_parser("flash", help="package and transfer a firmware image")
     flash_parser.add_argument("image", type=Path,
                               help="OpenLCR .bin or stock v1.2.0 .bin/.zip")
-    flash_parser.add_argument("--port", help="explicit serial port, for example /dev/ttyUSB0")
+    flash_parser.add_argument("--port", help="explicit serial port, for example /dev/ttyUSB0 or COM3")
     flash_parser.add_argument("--confirm-test-device", action="store_true",
                               help="confirm the attached tester may be flashed")
     flash_parser.add_argument("--stock", type=Path, default=None,
@@ -255,8 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     except (flasher.UpdaterError, OSError, ValueError, zipfile.BadZipFile) as exc:
         print(f"error: {exc}", file=sys.stderr)
         if isinstance(exc, PermissionError):
-            print("Check serial-port permissions (for example, dialout group membership).",
-                  file=sys.stderr)
+            print(flasher.permission_hint(), file=sys.stderr)
         return 2
 
 

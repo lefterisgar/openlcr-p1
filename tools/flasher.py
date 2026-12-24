@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import array
 from dataclasses import dataclass
-import fcntl
 import hashlib
 import logging
 import os
@@ -18,10 +17,17 @@ from pathlib import Path
 import select
 import stat
 import struct
-import termios
+import sys
 import time
 import zipfile
 from typing import Callable, Iterator
+
+from tools import win32serial
+
+WINDOWS = sys.platform == "win32"
+if not WINDOWS:
+    import fcntl
+    import termios
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STOCK = ROOT / "APP_LCR-P1-EN_V1.2.0_261111.bin"
@@ -213,7 +219,11 @@ class Port:
 
     @property
     def candidate(self) -> bool:
-        return self.vendor.lower() == "1a86" and self.driver in ("ch341", "ch341-uart")
+        if self.vendor.lower() != "1a86":
+            return False
+        # Windows service names are CH341SER, CH341SER_A64 and similar.
+        return (self.driver in ("ch341", "ch341-uart")
+                or self.driver.lower().startswith("ch341ser"))
 
 
 def read_text(path: Path) -> str:
@@ -224,6 +234,8 @@ def read_text(path: Path) -> str:
 
 
 def discover_ports() -> list[Port]:
+    if WINDOWS:
+        return [Port(Path(name), *details) for name, *details in win32serial.list_ports()]
     result = []
     for entry in sorted(Path("/sys/class/tty").glob("ttyUSB*")):
         dev = (entry / "device").resolve()
@@ -246,8 +258,13 @@ def discover_ports() -> list[Port]:
 def choose_port(requested: str | None) -> Port:
     ports = [p for p in discover_ports() if p.candidate]
     if requested:
-        path = Path(requested).resolve()
-        matches = [p for p in ports if p.path.resolve() == path]
+        if WINDOWS:
+            # COM names are not filesystem paths; compare them case-insensitively.
+            name = win32serial.normalize_name(requested)
+            matches = [p for p in ports if str(p.path).upper() == name]
+        else:
+            path = Path(requested).resolve()
+            matches = [p for p in ports if p.path.resolve() == path]
         if len(matches) != 1:
             raise UpdaterError(f"{requested} is not a detected WCH CH341-family USB serial port. "
                                "Run 'ports' and check the cable/driver.")
@@ -333,6 +350,17 @@ class LinuxSerial:
         return data
 
 
+def open_serial(path: Path):
+    """Return the serial transport for this platform (a context manager)."""
+    return win32serial.WindowsSerial(path) if WINDOWS else LinuxSerial(path)
+
+
+def permission_hint() -> str:
+    if WINDOWS:
+        return "Close serial monitors or other programs that may be using the COM port."
+    return "Check serial-port permissions (for example, dialout group membership)."
+
+
 def wait_ack(serial, timeout: float = ACK_TIMEOUT) -> bytes:
     """Accumulate potentially fragmented replies; never scan arbitrarily for ACK."""
     deadline = time.monotonic() + timeout
@@ -350,7 +378,7 @@ def wait_ack(serial, timeout: float = ACK_TIMEOUT) -> bytes:
 
 
 def transfer(path: Path, blocks: tuple[bytes, ...],
-             serial_factory: Callable = LinuxSerial,
+             serial_factory: Callable = open_serial,
              delay: Callable[[float], None] = time.sleep,
              progress: Callable[[int, int], None] | None = None,
              ack_timeout: float = ACK_TIMEOUT) -> bytes:

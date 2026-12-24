@@ -10,7 +10,8 @@ The internal modules are kept separate by responsibility:
 | --- | --- |
 | `tools/openlcr.py` | User-facing CLI (`build`, `inspect`, `package`, `ports`, `flash`). |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
-| `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, Linux serial transport and ACK handling. |
+| `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, serial transport and ACK handling. |
+| `tools/win32serial.py` | Windows COM port discovery (SetupAPI) and serial transport, via `ctypes`. |
 | `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v1 protocol (requires the tester in PC Mode). |
 | `Makefile` | Shortcuts for `build`, `package`, `test` and `clean`. |
 | `firmware/` | C firmware sources, linker script and firmware developer guide. |
@@ -18,10 +19,11 @@ The internal modules are kept separate by responsibility:
 
 ## Requirements
 
-- Linux host (CH341 discovery uses sysfs and the serial backend uses
-  `termios`; Windows support is deferred)
+- Linux or Windows host. Linux uses sysfs and `termios`; Windows uses
+  SetupAPI and Win32 serial calls. See
+  [Windows notes](../README.md#windows).
 - Python 3.11+
-- Clang 16 and `ld.lld` targeting `thumbv6m-none-eabi` for `build`
+- Clang (16 is the reference; 23 also builds) and `ld.lld` targeting `thumbv6m-none-eabi` for `build`
   (Xilinx Vivado 2025.2 is auto-detected, or set `OPENLCR_CLANG` and
   `OPENLCR_LLD`); other commands do not need the compiler toolchain
 
@@ -108,7 +110,7 @@ the input image path as the output path.
 python3 tools/openlcr.py ports
 ```
 
-Lists `/dev/ttyUSB*` devices without opening them and marks CH341-family
+Lists `/dev/ttyUSB*` devices (`COM` ports on Windows) without opening them and marks CH341-family
 candidates. A CH341 bridge is generic and does not identify the attached
 device model.
 

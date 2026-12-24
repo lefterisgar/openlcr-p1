@@ -6,10 +6,9 @@ in the [Firmware developer guide](../firmware/README.md).
 
 ## Setup
 
-- Linux host (the tooling CLI uses sysfs and `termios`; Windows support is
-  deferred)
+- Linux or Windows host (see [Windows notes](../README.md#windows))
 - Python 3.11+
-- Clang 16 and `ld.lld` for `thumbv6m-none-eabi` (`OPENLCR_CLANG` /
+- Clang (16 is the reference; 23 also builds) and `ld.lld` for `thumbv6m-none-eabi` (`OPENLCR_CLANG` /
   `OPENLCR_LLD` overrides; Xilinx Vivado 2025.2 is auto-detected)
 - `gcc` optional for the host C logic test
 

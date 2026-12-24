@@ -14,8 +14,9 @@ tester does after flashing, and what to do if something goes wrong.
 
 - The FNIRSI LCR-P1 tester and a **data-capable** USB cable (not a charge-only
   cable).
-- Linux with Python 3.11+; the included flashing CLI uses Linux `termios` and
-  sysfs.
+- Linux or Windows with Python 3.11+. On Windows, read the
+  [Windows notes](../README.md#windows): the port is `COMn` and the Linux
+  permission steps below do not apply.
 - Permission to open the USB serial port. On common Linux distributions add
   your user to the `dialout` group, then log out and back in:
 

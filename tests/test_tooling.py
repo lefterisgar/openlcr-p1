@@ -2,16 +2,20 @@ import hashlib
 import io
 import os
 from pathlib import Path
-import pty
 import struct
+import sys
 import tempfile
-import termios
 import unittest
 from unittest.mock import patch
 import zipfile
 
 from tools import flasher as u
 from tools import openlcr
+from tools import win32serial
+
+if sys.platform != "win32":
+    import pty
+    import termios
 
 
 class FirmwareTests(unittest.TestCase):
@@ -167,6 +171,30 @@ class ProtocolTests(unittest.TestCase):
             u.validate_openlcr_image(bytes(bad))
 
 
+class WindowsPortTests(unittest.TestCase):
+    """Windows naming and selection rules; these run on every platform."""
+
+    def test_names_and_instance_ids(self):
+        for name in ("COM10", "com10", "COM10:", "\\\\.\\COM10"):
+            self.assertEqual(win32serial.normalize_name(name), "COM10")
+        self.assertEqual(win32serial.parse_instance_id(r"USB\VID_1A86&PID_7523\5&1&0&2"),
+                         ("1a86", "7523"))
+        self.assertEqual(win32serial.parse_instance_id(r"ACPI\PNP0501\1"), ("", ""))
+
+    def test_port_selection(self):
+        rows = [("COM1", "", "", "Serial", "Communications Port"),
+                ("COM10", "1a86", "7523", "CH341SER_A64", "USB-SERIAL CH340")]
+        with patch.object(u, "WINDOWS", True), patch.object(
+            win32serial, "list_ports", return_value=rows
+        ):
+            self.assertEqual(str(u.choose_port(None).path), "COM10")
+            self.assertEqual(str(u.choose_port("com10").path), "COM10")
+            with self.assertRaisesRegex(u.UpdaterError, "not a detected"):
+                u.choose_port("COM1")
+            self.assertIsInstance(u.open_serial(Path("COM10")), win32serial.WindowsSerial)
+
+
+@unittest.skipIf(sys.platform == "win32", "needs a POSIX pseudo-terminal")
 class TransportTests(unittest.TestCase):
     def test_raw_serial_on_pty(self):
         # PTYs do not implement hardware modem line ioctls; skip ONLY that ioctl.
