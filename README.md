@@ -6,7 +6,8 @@ tester (NSING N32G032, Cortex-M0, 128×128 LCD).
 OpenLCR is a standalone C11 firmware that replaces the stock application with
 stock-style measurements and adds a Tools menu, Continuity / Live R /
 Potentiometer / DHT manual modes, Zener Diode mode, multi-protocol IR decoding,
-and an optional **PC Mode** with a compact binary USB serial protocol.
+and an optional **PC Mode** with a compact binary USB serial protocol. The
+included Python tooling runs on Linux and Windows.
 
 > **Independent community project.** OpenLCR is not affiliated with, sponsored
 > by, or endorsed by FNIRSI. The project is provided under the [MIT License](LICENSE).
@@ -56,10 +57,13 @@ Ready-to-flash builds are available on the
 Download the raw firmware image `openlcr.bin` from the latest release. You
 only need:
 
-- a Linux PC with Python 3.11+
+- a Linux or Windows PC with Python 3.11+
 - a **data-capable** USB cable
 - the repository’s flashing tool (`tools/openlcr.py`)
 - the download file, for example `~/Downloads/openlcr.bin`
+
+The commands below use Linux paths; Windows users should read the
+[Windows notes](#windows) for `py`, `COM` port, and PowerShell equivalents.
 
 If you do not already have the repository, clone it (no compiler is needed
 just to flash):
@@ -121,10 +125,11 @@ Keep **all three sockets empty** and let the tester settle:
 
 ### Option B — Build from source
 
-Building requires Linux, Python 3.11+, Clang 16, and `ld.lld` for
-`thumbv6m-none-eabi` (Xilinx Vivado 2025.2 is auto-detected, or set
-`OPENLCR_CLANG` / `OPENLCR_LLD`). Flashing a prebuilt image does not need the
-compiler.
+Building requires Linux or Windows, Python 3.11+, Clang and `ld.lld` for
+`thumbv6m-none-eabi` (Clang 16 is the reference; Xilinx Vivado 2025.2 is
+auto-detected, or set `OPENLCR_CLANG` / `OPENLCR_LLD`). Flashing a prebuilt
+image does not need the compiler. See the [Windows notes](#windows) for
+Windows-specific setup.
 
 ```bash
 git clone https://github.com/lefterisgar/openlcr-p1.git
@@ -145,6 +150,37 @@ python3 tools/openlcr.py flash artifacts/openlcr.bin \
 
 For all commands, troubleshooting, and exit codes, see
 [tools/README.md](tools/README.md).
+
+## Windows
+
+The main quick-start commands are written for Linux. On Windows:
+
+- Use `py` in place of `python3`, and backslashes in paths. For example:
+
+  ```powershell
+  py tools\openlcr.py ports
+  py tools\openlcr.py inspect "$HOME\Downloads\openlcr.bin"
+  py tools\openlcr.py flash "$HOME\Downloads\openlcr.bin" --dry-run
+  py tools\openlcr.py flash "$HOME\Downloads\openlcr.bin" ^
+      --port COM3 --confirm-test-device
+  ```
+
+- The tester appears as a `COM` port such as `COM3` (or `COM10` and higher).
+  If `ports` finds nothing, install the WCH **CH341SER** driver.
+- `make` is usually unavailable. Use:
+
+  ```powershell
+  py tools\openlcr.py build
+  py -B -m unittest discover -s tests -v
+  ```
+
+- To build on Windows, install LLVM (tested upstream with 16 and 23). The
+  builder checks `PATH` and `C:\Program Files\LLVM\bin`, or set
+  `OPENLCR_CLANG` and `OPENLCR_LLD` to the full `clang.exe` and `ld.lld.exe`
+  paths.
+- Different LLVM versions can produce different images. Published release
+  sizes/hashes and hardware verification apply to the reference Clang 16
+  build; an LLVM 23 build has not been validated on a physical tester.
 
 ## Using the tester
 
@@ -216,6 +252,7 @@ walkthrough, permission help, calibration behavior, and recovery limitations.
 | `tools/openlcr.py` | Unified CLI: `build`, `inspect`, `package`, `ports`, `flash`. |
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI updater framing, carrier packaging and USB transfer. |
+| `tools/win32serial.py` | Windows COM-port discovery and serial transport (standard-library `ctypes`). |
 | `tools/pc_mode_hw_test.py` | Optional hardware regression script for PC Mode. |
 | `tools/README.md` | Tooling guide and flashing walkthrough. |
 | `Makefile` | Shortcuts: `build`, `package`, `test`, `clean`. |
