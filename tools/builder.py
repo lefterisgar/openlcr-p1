@@ -44,6 +44,11 @@ def find_toolchain():
             clang = Path(which)
     if clang is None and x_clang.is_file():
         clang = x_clang
+    if clang is None and os.name == "nt":
+        # The LLVM installer does not add itself to PATH by default.
+        llvm = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "LLVM" / "bin" / "clang.exe"
+        if llvm.is_file():
+            clang = llvm
 
     lld = Path(env_lld) if env_lld else None
     if lld is None:
@@ -51,7 +56,7 @@ def find_toolchain():
         if which:
             lld = Path(which)
     if lld is None and clang is not None:
-        sibling = clang.with_name("ld.lld")
+        sibling = clang.with_name("ld.lld" + clang.suffix)
         if sibling.is_file():
             lld = sibling
     if lld is None and x_lld.is_file():
@@ -92,6 +97,26 @@ def src_files():
     if not files:
         raise RuntimeError(f"no C sources found under {SRC_DIR}")
     return files
+
+
+def elf_to_binary(elf):
+    """Lay out the allocated, file-backed sections of an ELF32 image from BASE."""
+    if not elf.startswith(b"\x7fELF\x01\x01\x01"):
+        raise ValueError("linked output is not an ELF32 little-endian file")
+    shoff = struct.unpack_from("<I", elf, 32)[0]
+    entsize, count = struct.unpack_from("<HH", elf, 46)
+    image = bytearray()
+    for index in range(count):
+        _, kind, flags, addr, offset, size = struct.unpack_from("<6I", elf, shoff + index * entsize)
+        if not flags & 0x2 or kind == 8 or size == 0:  # SHF_ALLOC, SHT_NOBITS
+            continue
+        start = addr - BASE
+        if start < 0 or addr + size > APP_LIMIT:
+            raise ValueError(f"section at 0x{addr:08X} is outside the application window")
+        if len(image) < start + size:
+            image.extend(bytes(start + size - len(image)))
+        image[start:start + size] = elf[offset:offset + size]
+    return bytes(image)
 
 
 def build(directory, verbose=False, build_date=None):
@@ -164,15 +189,9 @@ def build(directory, verbose=False, build_date=None):
             print(" ".join(link_elf))
         subprocess.run(link_elf, check=True, env=env)
 
-        raw_tmp = tmpdir / "openlcr.bin"
-        link_raw = [
-            str(clang), *link_common,
-            "-Wl,--oformat=binary",
-            *[str(obj) for obj in objects],
-            "-o", str(raw_tmp),
-        ]
-        subprocess.run(link_raw, check=True, env=env)
-        raw = raw_tmp.read_bytes()
+    # Extract the raw image from the ELF instead of linking a second time with
+    # --oformat=binary, which newer LLD (seen with 18 and 23) rejects here.
+    raw = elf_to_binary(elf_path.read_bytes())
 
     if len(raw) < VECTOR_WORDS * 4 or BASE + len(raw) > APP_LIMIT:
         raise ValueError("firmware exceeds the application window before the persistence page")
@@ -192,8 +211,6 @@ def build(directory, verbose=False, build_date=None):
             raise ValueError(f"invalid vector in slot {slot}: 0x{vector:08X}")
 
     elf = elf_path.read_bytes()
-    if not elf.startswith(b"\x7fELF\x01\x01\x01"):
-        raise ValueError("linked output is not an ELF32 little-endian file")
     e_type, e_machine, _, e_entry = struct.unpack_from("<HHII", elf, 16)
     if (e_type, e_machine) != (2, 40) or e_entry != vectors[1]:
         raise ValueError("ELF header/entry does not match raw vector table")

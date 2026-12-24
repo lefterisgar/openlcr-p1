@@ -36,7 +36,9 @@ SECTIONS
         *(.data*)
         __data_end = .;
     } > RAM AT > FLASH
-    __data_load = LOADADDR(.data);
+    /* .data is always empty (asserted below), so nothing is copied from here.
+     * This keeps images byte-identical to LLD's former raw binary output. */
+    __data_load = __data_start;
     /* The raw binary image built by tools/builder.py cannot represent a separate
      * RAM VMA .data segment; all writable statics must be zero-initialized
      * (they live in .bss and are cleared by startup). */

@@ -11,7 +11,7 @@ def markdown_files():
 
 
 def relative_links(path):
-    for raw in LINK.findall(path.read_text()):
+    for raw in LINK.findall(path.read_text(encoding="utf-8")):
         target = raw.strip()
         if target.startswith("<") and target.endswith(">"):
             target = target[1:-1]
@@ -49,7 +49,7 @@ class DocumentationTests(unittest.TestCase):
         stale = ("docs/tooling.md", "firmware/flash.py", "firmware/build.py",
                  "lcrp1.py")
         for doc in markdown_files():
-            text = doc.read_text()
+            text = doc.read_text(encoding="utf-8")
             for item in stale:
                 with self.subTest(doc=str(doc.relative_to(ROOT)), stale=item):
                     self.assertNotIn(item, text)

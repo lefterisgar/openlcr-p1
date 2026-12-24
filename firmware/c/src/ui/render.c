@@ -1291,8 +1291,8 @@ static void draw_stock_backdrop(void)
     draw_warning_green();
     fill_rounded_rect(6U, 79U, 121U, 121U, 3U, PANEL_CYAN);
     static const uint8_t box_x[7] = {19U, 32U, 44U, 62U, 74U, 87U, 99U};
-    static const char top_lbl[7] = "1231232";
-    static const char bot_lbl[7] = "KAA1233";
+    static const char top_lbl[7] = {'1', '2', '3', '1', '2', '3', '2'};
+    static const char bot_lbl[7] = {'K', 'A', 'A', '1', '2', '3', '3'};
     for (uint8_t i = 0U; i < 7U; ++i) {
         uint8_t x = box_x[i];
         lcr_lcd_fill_rect(x, 84U, 8U, 13U, BG_BLACK);
