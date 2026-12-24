@@ -60,8 +60,10 @@ carrier `artifacts/openlcr-usb.bin` is 59,324 bytes, SHA-256
 `f3538e720f2231cba00f67e863287fc14742594363765f973ba92bd806eb4ae0`.
 Usable app space is `58,880` bytes (`0x08001800–0x0800FE00`), leaving 1,354
 bytes free before the persistence page; `.bss` is 1,952 bytes. Without a
-pinned build date the `__DATE__` string changes the hash but not the layout or
-size. Build options include `-fomit-frame-pointer`; timing-critical
+pinned build date the `__DATE__` string changes the hash and can change the
+exact image size by a few bytes due compiler constant folding/layout, so pin
+the date for reproducible release artifacts. Build options include
+`-fomit-frame-pointer`; timing-critical
 acquisition/capture drivers stay at `-Os` while UI/logic and the
 SysTick-delayed LCD use `-Oz`.
 
