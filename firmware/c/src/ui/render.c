@@ -743,7 +743,7 @@ static void draw_mosfet_rds(uint16_t value)
         stock_int_right(31U, 113U, 0UL, 1U);
         text(38U, 113U, ".");
         stock_int_right(42U, 113U, value % 10U, 1U);
-        text(48U, 113U, "OHM");
+        text(54U, 113U, "OHM");
         return;
     }
     uint32_t quotient = udiv32(value, 10UL);
@@ -751,7 +751,7 @@ static void draw_mosfet_rds(uint16_t value)
     uint8_t pos = (uint8_t)(digits * 6U);
     text((uint8_t)(pos + 26U), 113U, ".");
     stock_int_right((uint8_t)(pos + 30U), 113U, value % 10U, 1U);
-    text((uint8_t)(pos + 36U), 113U, "OHM");
+    text((uint8_t)(pos + 42U), 113U, "OHM");
 }
 
 /* --------------------------- Result renderers --------------------------- */
@@ -1068,7 +1068,7 @@ static void render_capacitor(void)
         }
         text(5U, esr_y, STR_ESR);
         stock_dec2(30U, esr_y, esr, w);
-        text((uint8_t)(6U * w + 36U), esr_y, "OHM");
+        text((uint8_t)(6U * w + 42U), esr_y, "OHM");
     }
     cap_y = (loss != 0U && esr != 0U) ? 113U :
             ((loss != 0U || esr != 0U) ? 100U : 87U);
@@ -1128,10 +1128,10 @@ static void render_inductor(void)
         text(49U, 87U, ".");
         stock_int_right(56U, 87U, remainder, 1U);
         if (flag != 0U) {
-            text(63U, 87U, "K");
-            text(70U, 87U, "OHM");
+            text(69U, 87U, "K");
+            text(76U, 87U, "OHM");
         } else {
-            text(63U, 87U, "OHM");
+            text(69U, 87U, "OHM");
         }
     } else {
         uint8_t x_rem = (uint8_t)(6U * digits);
