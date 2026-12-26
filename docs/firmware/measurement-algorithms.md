@@ -282,7 +282,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   and Potentiometer only; Continuity/Live-R ignore it because their main
   screen already shows value, threshold (Continuity) and status. Potentiometer Info/main value patches clear and redraw only
   the changed glyph prefix when the field length is unchanged, preserving
-  trailing OHM and `%` glyphs; the Pot Info `Mis:` and main `Err:` fields are
+  trailing Ω and `%` glyphs; the Pot Info `Mis:` and main `Err:` fields are
   shifted one character left so two-digit values fit on the 128 px panel.
   The `OPEN` / `Turn wiper` prompt uses one shared `pot_prompt()` helper and
   y=84 on both main and Pot Info screens; identical prompt text is skipped by

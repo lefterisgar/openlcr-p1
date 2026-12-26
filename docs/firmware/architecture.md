@@ -142,10 +142,10 @@ parameters (`OPENLCR_ZENER_SAMPLES`, `OPENLCR_MANUAL_AVG_CYCLES`) and factory
 defaults including `OPENLCR_DEFAULT_BUZZER_ON`. The UI is English-only:
 translatable UI labels are `STR_*` literal macros centralized in
 `firmware/c/include/ui/ui_strings.h` (unit symbols remain near formatting
-code), measured/drawn as ASCII by
-`ui_text.c`/`lcd.c` with a compact 75-glyph font subset and 95-byte index map.
-There is no runtime string table, UTF-8 decoder or language-selection build
-switch.
+code), measured/drawn as single-byte characters by `ui_text.c`/`lcd.c` with a
+compact 76-glyph font subset (75 ASCII glyphs plus the internal Ω resistance
+unit) and 95-byte ASCII index map. There is no runtime string table, UTF-8
+decoder or language-selection build switch.
 
 ## USART1 and PC-link transport
 

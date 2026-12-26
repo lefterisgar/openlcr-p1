@@ -34,8 +34,9 @@ in stock and the persistent record.
 | `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
 | `[0x20000000, 0x200018C8)` | SRAM window | OpenLCR `.bss` (including the 128-byte USART1 RX ring), runtime state and stack. |
 
-OpenLCR's English font is a 75-glyph subset of printable ASCII (with a
-95-byte index map), saving flash compared with the full 95-glyph table above.
+OpenLCR's English font is a 76-glyph subset: 75 printable ASCII glyphs plus
+the internal Ω resistance-unit glyph, with a 95-byte ASCII index map. This
+saves flash compared with the full 95-glyph table above.
 Build outputs report the current image size, reset vector, `.bss` and remaining
 free space; see [firmware/README.md](../../firmware/README.md) for build
 details.

@@ -131,10 +131,11 @@ change translatable text only in `ui_strings.h`.
 
 Text measurement/formatting lives in `c/src/ui/ui_text.c` (`ui_text_cells()`,
 `ui_center_x_cells()`, `ui_format_u32()`, `ui_text_same()`, `ui_text_copy()`,
-`ui_text_append()`). The bitmap font is a compact 75-glyph subset of printable
-ASCII with a 95-byte index map (`g_ui_font_index`); extend the glyph table and
-mapping if a new English character is ever needed. Non-ASCII/UTF-8 text is not
-supported.
+`ui_text_append()`). The bitmap font is a compact 76-glyph subset: 75
+printable ASCII glyphs plus the internal single-byte Ω resistance-unit glyph
+(`UI_FONT_OMEGA`), with a 95-byte ASCII index map (`g_ui_font_index`); extend
+the glyph table and mapping if a new English character is ever needed.
+Non-ASCII/UTF-8 text is not supported.
 
 ## Runtime overview
 
@@ -294,7 +295,7 @@ supported.
   manual/Continuity/Potentiometer/DHT screens patch individual value rows;
   when a patched value keeps the same cell length only the changed glyph
   prefix is cleared/redrawn, so unchanged units/`%` glyphs (including Pot
-  Info OHM and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
+  Info Ω and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
   Pot `Err:` fields sit one character left so two-digit values fit on-screen.
   DHT Info labels and DHT `%`/`C` units stay static. Menu list and
   Measurements navigation repaint only the affected rows (page changes

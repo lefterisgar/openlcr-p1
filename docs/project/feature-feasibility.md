@@ -16,7 +16,7 @@
 > auto-off hold protection, two-sample low-battery filtering, calibration
 > validation, manual Continuity/Live-R/DHT/Potentiometer modes, shared headers
 > and partial-glyph display refresh. Removed unused strings and compile-time
-> test/menu switches; English font is a 75-glyph subset.
+> test/menu switches; English font is a 76-glyph subset (75 ASCII glyphs plus Ω).
 >
 > Remaining deferred work: forced classes, curve/discharge graphs, pot taper
 > auto-recognition, reserved optional raw IR/waveform/event streams, further IR
@@ -38,7 +38,7 @@ boot/calibration constraints.
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; OpenLCR already implements the PA8 power latch and PB9 backlight control. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |
-| High · English localization | **English-only UI implemented.** Strings centralized as `STR_*` macros in `ui_strings.h`; runtime i18n/UTF-8 table removed to save flash; font is a 75-glyph subset with ASCII index map. Further languages are not deferred. | None. | Implemented | Font-coverage test and hardware UI smoke. | Clearer labels. |
+| High · English localization | **English-only UI implemented.** Strings centralized as `STR_*` macros in `ui_strings.h`; runtime i18n/UTF-8 table removed to save flash; font is a 76-glyph subset (75 ASCII glyphs plus Ω) with ASCII index map. Further languages are not deferred. | None. | Implemented | Font-coverage test and hardware UI smoke. | Clearer labels. |
 | High · Battery indication | Internal ADC8 low-battery supervision is implemented with two-sample filtering. External battery voltage reading was removed as unsafe/low-value. | True divider/reference for internal pack only. | Implemented / 0 | Hardware-verify internal divider thresholds only. | Low-battery warning. |
 | Medium · Measurement averaging | Promising for repeats of a stable class. Average fixed-point values post-acquisition. | Repeat mode/timing, correct units and overflow bounds. | 120–350 / 16–64 | Compare noise and bias, reset on class/range changes. | More stable numbers. |
 | Medium · Min/max/avg | Promising. Maintain bounded per-session aggregates. | Reliable sample completion and units. | 140–400 / 16–64 | Saturation, count wrap and session reset tests. | Quick component stability view. |

@@ -95,8 +95,9 @@ explicit `--port` and `--confirm-test-device`.
   options.
 - The UI is English-only. Edit visible text only in
   `firmware/c/include/ui/ui_strings.h` as `STR_*` macros; keep labels within
-  21 display cells and keep all characters covered by the 75-glyph font
-  subset. There is no i18n runtime, UTF-8 decoder or language build switch.
+  21 display cells and keep all characters covered by the 76-glyph font
+  subset (75 ASCII glyphs plus the internal Ω unit glyph). There is no i18n
+  runtime, UTF-8 decoder or language build switch.
 
 ## Version and release updates
 
