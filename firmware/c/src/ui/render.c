@@ -743,7 +743,7 @@ static void draw_mosfet_rds(uint16_t value)
         stock_int_right(31U, 113U, 0UL, 1U);
         text(38U, 113U, ".");
         stock_int_right(42U, 113U, value % 10U, 1U);
-        text(48U, 113U, "OHM");
+        text(50U, 113U, STR_UNIT_OHM);
         return;
     }
     uint32_t quotient = udiv32(value, 10UL);
@@ -751,7 +751,7 @@ static void draw_mosfet_rds(uint16_t value)
     uint8_t pos = (uint8_t)(digits * 6U);
     text((uint8_t)(pos + 26U), 113U, ".");
     stock_int_right((uint8_t)(pos + 30U), 113U, value % 10U, 1U);
-    text((uint8_t)(pos + 36U), 113U, "OHM");
+    text((uint8_t)(pos + 38U), 113U, STR_UNIT_OHM);
 }
 
 /* --------------------------- Result renderers --------------------------- */
@@ -1068,7 +1068,7 @@ static void render_capacitor(void)
         }
         text(5U, esr_y, STR_ESR);
         stock_dec2(30U, esr_y, esr, w);
-        text((uint8_t)(6U * w + 36U), esr_y, "OHM");
+        text((uint8_t)(6U * w + 38U), esr_y, STR_UNIT_OHM);
     }
     cap_y = (loss != 0U && esr != 0U) ? 113U :
             ((loss != 0U || esr != 0U) ? 100U : 87U);
@@ -1128,10 +1128,9 @@ static void render_inductor(void)
         text(49U, 87U, ".");
         stock_int_right(56U, 87U, remainder, 1U);
         if (flag != 0U) {
-            text(63U, 87U, "K");
-            text(70U, 87U, "OHM");
+            text(64U, 87U, STR_UNIT_KOHM);
         } else {
-            text(63U, 87U, "OHM");
+            text(64U, 87U, STR_UNIT_OHM);
         }
     } else {
         uint8_t x_rem = (uint8_t)(6U * digits);
@@ -1139,10 +1138,9 @@ static void render_inductor(void)
         text((uint8_t)(x_rem + 36U), 87U, ".");
         stock_int_right((uint8_t)(x_rem + 40U), 87U, remainder, 1U);
         if (flag != 0U) {
-            text((uint8_t)(x_rem + 46U), 87U, "K");
-            text((uint8_t)(x_rem + 53U), 87U, "OHM");
+            text((uint8_t)(x_rem + 48U), 87U, STR_UNIT_KOHM);
         } else {
-            text((uint8_t)(x_rem + 46U), 87U, "OHM");
+            text((uint8_t)(x_rem + 48U), 87U, STR_UNIT_OHM);
         }
     }
 
@@ -1182,21 +1180,21 @@ static void render_resistance(void)
     if (converted) {
         uint8_t width = (uint8_t)(digits - 2U);
         stock_dec2(42U, 87U, value / 100UL, width);
-        unit = (mode == 1U) ? "KOHM" : "MOHM";
-        text((uint8_t)(6U * width + 49U), 87U, unit);
+        unit = (mode == 1U) ? STR_UNIT_KOHM : STR_UNIT_MOHM;
+        text((uint8_t)(6U * width + 50U), 87U, unit);
     } else if (digits == 1U) {
         stock_int_right(42U, 87U, 0UL, 1U);
         text(49U, 87U, ".");
         stock_int_right(56U, 87U, value % 10U, 1U);
-        unit = (mode == 0U) ? "OHM" : ((mode == 1U) ? "KOHM" : "MOHM");
-        text(63U, 87U, unit);
+        unit = (mode == 0U) ? STR_UNIT_OHM : ((mode == 1U) ? STR_UNIT_KOHM : STR_UNIT_MOHM);
+        text(64U, 87U, unit);
     } else {
         uint8_t x = (uint8_t)(6U * digits);
         stock_int_right(42U, 87U, value / 10UL, (uint8_t)(digits - 1U));
         text((uint8_t)(x + 36U), 87U, ".");
         stock_int_right((uint8_t)(x + 40U), 87U, value % 10U, 1U);
-        unit = (mode == 0U) ? "OHM" : ((mode == 1U) ? "KOHM" : "MOHM");
-        text((uint8_t)(x + 46U), 87U, unit);
+        unit = (mode == 0U) ? STR_UNIT_OHM : ((mode == 1U) ? STR_UNIT_KOHM : STR_UNIT_MOHM);
+        text((uint8_t)(x + 48U), 87U, unit);
     }
 }
 
@@ -1211,13 +1209,13 @@ static void draw_dual_resistance_row(uint32_t value, uint8_t mode, uint8_t y)
     if (converted) {
         uint8_t width = (uint8_t)(digits - 2U);
         stock_dec2(54U, y, value / 100UL, width);
-        const char *unit = (mode == 1U) ? "KOHM" : "MOHM";
-        text((uint8_t)(6U * width + 61U), y, unit);
+        const char *unit = (mode == 1U) ? STR_UNIT_KOHM : STR_UNIT_MOHM;
+        text((uint8_t)(6U * width + 62U), y, unit);
         return;
     }
     stock_dec1(54U, y, value, digits);
-    const char *unit = (mode == 0U) ? "OHM" : ((mode == 1U) ? "KOHM" : "MOHM");
-    uint8_t ux = (digits == 1U) ? 72U : (uint8_t)(6U * digits + 60U);
+    const char *unit = (mode == 0U) ? STR_UNIT_OHM : ((mode == 1U) ? STR_UNIT_KOHM : STR_UNIT_MOHM);
+    uint8_t ux = (digits == 1U) ? 74U : (uint8_t)(6U * digits + 62U);
     text(ux, y, unit);
 }
 

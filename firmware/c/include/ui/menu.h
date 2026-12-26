@@ -3,7 +3,7 @@
  * Implemented entries in order: Measurements submenu (Continuity / Live R /
  * DHT / Potentiometer, transient manual functions with no On/Off state),
  * PC Mode, Calibration (status and recalibrate action), Threshold
- * (5/10/50/100 OHM), Buzzer, Auto-off, Diagnostics, Restore defaults and
+ * (5/10/50/100 Ω), Buzzer, Auto-off, Diagnostics, Restore defaults and
  * About.
  *
  * Controls:

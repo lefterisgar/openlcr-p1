@@ -147,8 +147,8 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"IR History", b"Repeat frame", b"No frame yet",
                          b"Decode failed", b"MODE: Next"):
                 self.assertIn(item, raw)
-            for item in (b"Live R", b"Pot", b"DHT11", b"DHT22", b"5 OHM",
-                         b"10 OHM", b"50 OHM", b"100 OHM", b"HOLD", b"LIVE",
+            for item in (b"Live R", b"Pot", b"DHT11", b"DHT22", b"5 \x7f",
+                         b"10 \x7f", b"50 \x7f", b"100 \x7f", b"HOLD", b"LIVE",
                          b"TEST: Hold/Resume", b"OPEN", b"Continuity",
                          b"Threshold:", b"Total:", b"Pos:",
                          b"Humidity:", b"Temp:", b"Detecting pinout...",
@@ -159,9 +159,9 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Mis:", b"Turn wiper", b"WIPER",
                          b"Frames/Err:", b"Capacitor", b"Resistor"):
                 self.assertIn(item, raw)
-            self.assertIn(b"OHM", raw)
-            self.assertIn(b"KOHM", raw)
-            self.assertIn(b"MOHM", raw)
+            self.assertNotIn(b"OHM", raw)
+            self.assertNotIn(b"KOHM", raw)
+            self.assertNotIn(b"MOHM", raw)
             self.assertIn(b"Calibration page", raw)
             self.assertIn(b"Remove all parts", raw)
             self.assertIn(b"Calibrated", raw)
@@ -683,7 +683,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("STR_CONNECT_BATTERY", header("ui_strings.h").read_text(encoding="utf-8"))
         self.assertNotIn("STR_OPEN_HINT", menu + header("ui_strings.h").read_text(encoding="utf-8"))
         self.assertNotIn("CLS_BATTERY", measure + render + header("measure.h").read_text(encoding="utf-8"))
-        self.assertIn("UI_FONT_GLYPHS 75U", header("ui_assets.h").read_text(encoding="utf-8"))
+        self.assertIn("UI_FONT_GLYPHS 76U", header("ui_assets.h").read_text(encoding="utf-8"))
         self.assertIn("g_ui_font_index", src("ui_assets.c").read_text(encoding="utf-8"))
         self.assertNotIn("resistance_info_screen_update", manual)
         self.assertIn("if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT))", manual)
@@ -827,16 +827,29 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertIn(helper, acquire)
             self.assertNotIn(helper, render)
 
-    def test_ascii_ohm_units_replaced_omega_glyph(self):
+    def test_resistance_units_use_omega_glyph(self):
         render = src("render.c").read_text(encoding="utf-8")
-        lcd = src("lcd.c").read_text(encoding="utf-8")
+        manual = src("manual.c").read_text(encoding="utf-8")
+        strings = header("ui_strings.h").read_text(encoding="utf-8")
         assets = src("ui_assets.c").read_text(encoding="utf-8")
-        self.assertNotIn("\\xce\\xa9", render)
-        self.assertNotIn("g_ui_omega6x12", lcd)
-        self.assertNotIn("g_ui_omega6x12", assets)
-        self.assertIn("\"OHM\"", render)
-        self.assertIn("\"KOHM\"", render)
-        self.assertIn("\"MOHM\"", render)
+        assets_h = header("ui_assets.h").read_text(encoding="utf-8")
+        self.assertIn("UI_FONT_OMEGA  0x7FU", assets_h)
+        self.assertIn("if (codepoint == UI_FONT_OMEGA)", assets)
+        self.assertIn('#define STR_UNIT_OHM "\\177"', strings)
+        self.assertIn("STR_UNIT_KOHM", strings)
+        self.assertIn("STR_UNIT_MOHM", strings)
+        self.assertIn("STR_UNIT_SP_OHM", strings)
+        self.assertIn("STR_UNIT_SP_KOHM", strings)
+        self.assertIn("STR_UNIT_SP_MOHM", strings)
+        self.assertNotIn('"OHM"', render)
+        self.assertNotIn('"KOHM"', render)
+        self.assertNotIn('"MOHM"', render)
+        self.assertNotIn('"OHM"', manual)
+        self.assertIn("STR_UNIT_OHM", render)
+        self.assertIn("STR_UNIT_KOHM", render)
+        self.assertIn("STR_UNIT_MOHM", render)
+        self.assertNotIn("STR_UNIT_SP_OHM", render)
+        self.assertIn("STR_UNIT_SP_OHM", manual)
 
     def test_persistence_record_uses_final_flash_page(self):
         cal = src("calibration.c").read_text(encoding="utf-8")

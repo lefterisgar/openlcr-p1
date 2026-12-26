@@ -229,13 +229,13 @@ static void format_ohms(uint64_t deciohm, char out[24])
     const char *unit;
     if (deciohm < 100000ULL) {
         tenths = (uint32_t)deciohm;
-        unit = " OHM";
+        unit = STR_UNIT_SP_OHM;
     } else if (deciohm < 100000000ULL) {
         tenths = udiv64_32(deciohm, 1000UL);
-        unit = " KOHM";
+        unit = STR_UNIT_SP_KOHM;
     } else {
         tenths = udiv64_32(deciohm, 1000000UL);
-        unit = " MOHM";
+        unit = STR_UNIT_SP_MOHM;
     }
     uint32_t whole = udiv32(tenths, 10UL);
     uint32_t frac = tenths - whole * 10UL;

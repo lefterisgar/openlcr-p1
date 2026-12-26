@@ -1,6 +1,7 @@
-/* Static 6x12 ASCII glyph table and stock bitmap resources for the UI.
- * Extracted bitmap constants from the stock display data region; all
- * rendering logic using them is clean C in lcd.c/render.c/main.c.
+/* Static 6x12 glyph table (75-glyph ASCII UI subset plus the internal Ω
+ * resistance unit) and stock bitmap resources for the UI. Extracted bitmap
+ * constants from the stock display data region; all rendering logic using
+ * them is clean C in lcd.c/render.c/main.c.
  */
 
 #include "ui_assets.h"
@@ -81,6 +82,8 @@ const uint8_t g_ui_font6x12[UI_FONT_GLYPHS][UI_FONT_HEIGHT] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x1b, 0x0a, 0x04, 0x0a, 0x1b, 0x00, 0x00},
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x33, 0x12, 0x12, 0x0c, 0x08, 0x04, 0x03},
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x1e, 0x08, 0x04, 0x04, 0x1e, 0x00, 0x00},
+    {0x00, 0x00, 0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x1b, 0x00, 0x00},
+
 };
 
 static const uint8_t g_ui_font_index[UI_FONT_LAST - UI_FONT_FIRST + 1U] = {
@@ -130,6 +133,9 @@ const uint8_t g_ui_battery_bits[108] = {
 
 const uint8_t *ui_font_lookup(uint8_t codepoint)
 {
+    if (codepoint == UI_FONT_OMEGA) {
+        return g_ui_font6x12[UI_FONT_GLYPHS - 1U];
+    }
     if (codepoint >= UI_FONT_FIRST && codepoint <= UI_FONT_LAST) {
         uint8_t index = g_ui_font_index[codepoint - UI_FONT_FIRST];
         if (index != 0U) {

@@ -2,6 +2,15 @@
 #ifndef OPENLCR_C_UI_STRINGS_H
 #define OPENLCR_C_UI_STRINGS_H
 
+/* Resistance units use the single-byte internal Ω glyph (0x7F). */
+#define STR_UNIT_OHM "\177"
+#define STR_UNIT_KOHM "K" STR_UNIT_OHM
+#define STR_UNIT_MOHM "M" STR_UNIT_OHM
+/* Full-space variants for text-row layouts (manual modes/thresholds). */
+#define STR_UNIT_SP_OHM " " STR_UNIT_OHM
+#define STR_UNIT_SP_KOHM " " STR_UNIT_KOHM
+#define STR_UNIT_SP_MOHM " " STR_UNIT_MOHM
+
 #define STR_CAL_PAGE "Calibration page"
 #define STR_SAVED "Saved"
 #define STR_CAL_FAILED "Calibration failed"
@@ -116,10 +125,10 @@
 #define STR_TEST_DHT "DHT"
 #define STR_TEST_DHT11 "DHT11"
 #define STR_TEST_DHT22 "DHT22"
-#define STR_CONT_5 "5 OHM"
-#define STR_CONT_10 "10 OHM"
-#define STR_CONT_50 "50 OHM"
-#define STR_CONT_100 "100 OHM"
+#define STR_CONT_5 "5 " STR_UNIT_OHM
+#define STR_CONT_10 "10 " STR_UNIT_OHM
+#define STR_CONT_50 "50 " STR_UNIT_OHM
+#define STR_CONT_100 "100 " STR_UNIT_OHM
 #define STR_MANUAL_HOLD "HOLD"
 #define STR_MANUAL_LIVE "LIVE"
 #define STR_MANUAL_HINT "TEST: Hold/Resume"
