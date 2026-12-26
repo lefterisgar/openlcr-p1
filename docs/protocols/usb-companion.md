@@ -5,9 +5,7 @@
 > PC-side desktop application. This document defines the compact binary
 > protocol for the explicit **PC Mode**, implemented behind
 > `OPENLCR_FEATURE_PC_LINK` (default-on) and inactive in normal standalone
-> operation. The old `OpenLCR/1` JSON-lines proposal was superseded and its
-> prototype parser was removed; historical context remains at the end of this
-> file.
+> operation.
 
 ## Transport notes
 
@@ -644,19 +642,4 @@ compact result packet. It is on-demand and not a streaming/waveform API.
   history queue beyond the 5-entry IR history; host owns session history.
 - The reference desktop host is
   [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
-- This binary protocol is the only host wire contract. The superseded
-  `OpenLCR/1` text prototype parser was removed from the repository.
-
-## Superseded OpenLCR/1 text prototype
-
-Earlier notes proposed a UTF-8 JSON-lines record (`OpenLCR/1 {...}\n`, 1,024-byte
-line limit) and a saved-capture CSV/JSON parser. That record was never emitted
-by firmware and was superseded by the compact binary framing above because it
-costs bounded formatting flash, is not a natural fit for fixed-point engine
-state, and cannot expose live control/data efficiently. The prototype parser
-was removed from the repository; the historical record shape is retained here
-only as design context:
-
-```text
-OpenLCR/1 {"seq":7,"kind":"resistor","pins":{"1":"terminal","3":"terminal"},"readings":{"resistance":{"value":4702,"exp":-1,"unit":"ohm"}}}
-```
+- This binary protocol is the only host wire contract.
