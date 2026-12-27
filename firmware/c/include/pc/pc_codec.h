@@ -1,4 +1,4 @@
-/* Bounded PC-link v1 frame codec shared by firmware and host tests. */
+/* Bounded PC-link v2 frame codec shared by firmware and host tests. */
 #ifndef OPENLCR_C_PC_CODEC_H
 #define OPENLCR_C_PC_CODEC_H
 

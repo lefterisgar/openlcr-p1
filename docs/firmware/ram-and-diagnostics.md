@@ -24,8 +24,10 @@ stock v1.2.0 binary: `pin_check_diagnostics` (`0x08002454`).
   `firmware/c/include/config.h`) so standalone measurements are not delayed by
   115200-baud writes and normal serial stays silent. The separate explicit
   PC Mode (`OPENLCR_FEATURE_PC_LINK`, default-on) initializes USART1, the
-  PA9/PA10 AF4/pull-up mux and the IRQ28 RX ring only on PC Mode entry and
-  shuts them down on exit. If the stock diagnostic feature is explicitly
+  PA9/PA10 AF4/pull-up mux and the 128-byte IRQ28 RX ring only on PC Mode
+  entry and shuts them down on exit. The ring is not a pipeline queue and
+  silently drops bytes when full; the PC-link host must keep one request in
+  flight. If the stock diagnostic feature is explicitly
   enabled, exact strings emitted per permutation (at 115200 8N1) are:
   1. `0x080025F0`: `'===============Check Pin===============\n'`
   2. `0x08002620`: `'%d, %d, %d\n'` with args

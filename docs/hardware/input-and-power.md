@@ -201,7 +201,8 @@ OpenLCR handles this in clean C:
 - **PC Mode input:** all buttons except long TEST are ignored; normal
   debounced button-press feedback still follows the Buzzer setting. The
   physical PC14 IR switch is not used to select functions in PC Mode and is
-  only reported by `DIAG_GET`.
+  only reported by `DIAG_GET` (alongside internal battery estimate, calibration
+  record validity, live ADC scale and raw timing bytes).
   Auto-off is paused and low-battery supervision (sampling, countdown and
   power-off) is completely skipped while PC Mode is active.
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
@@ -259,13 +260,16 @@ OpenLCR handles this in clean C:
   (`USART1/2`, preserving the shared priority word) and clears a 128-byte RX
   ring. RX is interrupt-driven into that ring: the 5 ms main loop is much
   slower than a 115200-baud byte, and a polling loop could lose multi-byte
-  frames while manual scans held the loop. On exit the firmware waits for TX
+  frames while manual scans held the loop. Overflow silently drops bytes, so
+  the ring is not a pipeline queue; the PC-link host must keep one request in
+  flight. On exit the firmware waits for TX
   complete, disables USART1 and IRQ28, clears the ring, restores PA9/PA10 to
   reset inputs and gates the USART1 APB2 clock off. Outside PC Mode incoming
   bytes are therefore ignored with no output.
 - **OpenLCR firmware:** `OPENLCR_FEATURE_PC_LINK` is default-on for explicit
   PC Mode; `OPENLCR_FEATURE_SERIAL_DIAG` remains off, so standalone serial is
-  silent and boot does not touch PA9/PA10. The host implementation is
+  silent and boot does not touch PA9/PA10. The reference host is
   [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion);
   [`tools/pc_mode_hw_test.py`](../../tools/pc_mode_hw_test.py) provides an
-  optional protocol regression script.
+  optional protocol regression script. Full host rules live in
+  [usb-companion.md](../protocols/usb-companion.md).

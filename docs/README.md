@@ -28,8 +28,8 @@ live with their code:
 ## Protocols
 
 - [Bootloader protocol](protocols/bootloader.md) — stock updater framing, reply rule and Linux implementation.
-- [PC-link protocol](protocols/usb-companion.md) — compact binary v1 contract for PC Mode measurements, control, diagnostics, settings and bounded raw snapshots.
-- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) (separate repository) — desktop PC companion implementing PC-link v1.
+- [PC-link protocol](protocols/usb-companion.md) — compact binary v2 contract for PC Mode measurements, control, diagnostics, settings, timing/retention rules and bounded raw diagnostic snapshots.
+- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) (separate repository) — reference desktop PC host for PC-link v2.
 
 ## Project
 

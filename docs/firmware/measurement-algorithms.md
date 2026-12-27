@@ -250,8 +250,11 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   compact fixed-point result packet for the host. Manual/DHT/Potentiometer and
   IR acquisition state is serviced without LCD updates or result beeps;
   low-battery supervision is suppressed while connected. The host can also read
-  the raw `g_measure` structure in bounded chunks. See
-  [usb-companion.md](../protocols/usb-companion.md).
+  the raw `g_measure` structure in bounded diagnostic chunks, but that raw
+  layout is versioned independently, is not a stable protocol ABI, and is
+  coherent only when no function is actively changing engine state. The
+  latched compact result persists until the next component/Zener start or
+  reboot. See [usb-companion.md](../protocols/usb-companion.md).
 - **Automatic scan:** six role permutations with pre-scan discharge/settle and
   a capacitor confirmation pass; classification, R/L/C, ESR, Vloss and timing
   stages follow the recovered stock order. Scan and timing paths use the fast

@@ -1,4 +1,4 @@
-/* Compact binary PC-link v1 handlers and UART transport, active only while
+/* Compact binary PC-link v2 handlers and UART transport, active only while
  * the explicit PC Mode session runs. */
 #include "config.h"
 
@@ -23,7 +23,6 @@
 #define CMD_STATUS_GET  0x02U
 #define CMD_SESSION_END 0x03U
 #define CMD_DIAG_GET    0x04U
-#define CMD_CAL_GET     0x05U
 #define CMD_SETTINGS_GET 0x06U
 #define CMD_SETTINGS_SET 0x07U
 #define CMD_FUNCTION_START 0x10U
@@ -36,12 +35,12 @@
 #define CMD_IR_RESET       0x2AU
 #define CMD_READ_CHUNK     0x40U
 
-#define CAPABILITIES_V1 0x00000FFFU
-#define ENGINE_LAYOUT_V1 1U
+#define PC_CAPABILITIES 0x000007FFU
+#define PC_ENGINE_LAYOUT 1U
 #define REGION_ENGINE_RAW 0x01U
 
 _Static_assert(sizeof(measure_state_t) == 236U,
-               "ENGINE_LAYOUT_V1 RAW schema requires a 236-byte measure_state_t");
+               "PC_ENGINE_LAYOUT RAW schema requires a 236-byte measure_state_t");
 _Static_assert(sizeof(ir_decoded_t) == 20U
                && __builtin_offsetof(ir_decoded_t, protocol) == 0U
                && __builtin_offsetof(ir_decoded_t, address) == 8U
@@ -92,7 +91,7 @@ static uint8_t handle_ping(uint8_t *out)
 
 static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
 {
-    if (req[0] != 1U) {
+    if (req[0] != 2U) {
         return fail(out, PC_STATUS_VERSION_UNSUPPORTED);
     }
     uint8_t *p = out;
@@ -101,13 +100,13 @@ static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
     *p++ = 'L';
     *p++ = 'C';
     *p++ = 'R';
-    *p++ = 1U;  /* protocol_major */
+    *p++ = 2U;  /* protocol_major */
     *p++ = (uint8_t)OPENLCR_VERSION_MAJOR;
     *p++ = (uint8_t)OPENLCR_VERSION_MINOR;
     *p++ = (uint8_t)OPENLCR_VERSION_PATCH;
     *p++ = PC_MAX_PAYLOAD;
-    p = put32(p, CAPABILITIES_V1);
-    p = put16(p, ENGINE_LAYOUT_V1);
+    p = put32(p, PC_CAPABILITIES);
+    p = put16(p, PC_ENGINE_LAYOUT);
     p = put16(p, (uint16_t)sizeof(measure_state_t));
     return (uint8_t)(p - out);
 }
@@ -115,25 +114,21 @@ static uint8_t handle_hello(const uint8_t *req, uint8_t *out)
 static uint8_t handle_status_get(uint8_t *out)
 {
     uint8_t fn = pc_link_app_get_function();
-    uint8_t flags = 0x01U; /* pc_mode */
+    uint8_t flags = 0U;
     if (g_result_len != 0U) {
-        flags |= 0x04U;
+        flags |= 0x01U;
     }
     if (manual_hold_active()) {
-        flags |= 0x08U;
-    }
-    if (g_cal_valid) {
-        flags |= 0x20U;
+        flags |= 0x02U;
     }
     if (fn == PC_FUNCTION_IR && ir_capture_active()) {
-        flags |= 0x40U;
+        flags |= 0x04U;
     }
     out[0] = PC_STATUS_OK;
-    out[1] = 0U; /* app_state: PC mode services synchronous, observable idle */
-    out[2] = fn;
-    out[3] = flags;
-    (void)put32(&out[4], board_tick_5ms() * 5UL);
-    return 8U;
+    out[1] = fn;
+    out[2] = flags;
+    (void)put32(&out[3], board_tick_5ms() * 5UL);
+    return 7U;
 }
 
 static uint8_t handle_diag_get(uint8_t *out)
@@ -141,64 +136,44 @@ static uint8_t handle_diag_get(uint8_t *out)
     uint16_t scaled = adc_average_scaled(LCR_ADC_CH_BATTERY, 12U, 10U);
     uint32_t battery_mv = (uint32_t)scaled * 2UL;
     uint8_t flags = 0U;
-    if (g_cal_valid) {
-        flags |= 0x01U;
-    }
-    if (calibration_timing_nonzero()) {
-        flags |= 0x02U;
-    }
     /* Low-battery supervision is disabled while connected in PC Mode. */
     if (input_ir_switch_high()) {
-        flags |= 0x08U;
-    }
-    uint8_t *p = out;
-    *p++ = PC_STATUS_OK;
-    p = put16(p, (uint16_t)((battery_mv > 0xffffUL) ? 0xffffUL : battery_mv));
-    p = put16(p, adc_get_scale());
-    *p++ = g_cal_payload[6];
-    *p++ = g_cal_payload[7];
-    *p++ = g_cal_payload[8];
-    *p++ = 0U; /* low_seconds: inactive in PC Mode */
-    *p++ = flags;
-    return (uint8_t)(p - out);
-}
-
-static uint8_t handle_cal_get(uint8_t *out)
-{
-    uint8_t flags = 0U;
-    if (g_cal_valid) {
         flags |= 0x01U;
     }
-    if (calibration_timing_nonzero()) {
+    if (g_cal_valid) {
         flags |= 0x02U;
     }
     out[0] = PC_STATUS_OK;
-    out[1] = flags;
-    (void)put_bytes(&out[2], g_cal_payload, 16U);
-    return 18U;
+    (void)put16(&out[1], (uint16_t)((battery_mv > 0xffffUL) ? 0xffffUL : battery_mv));
+    out[3] = flags;
+    (void)put16(&out[4], adc_get_scale());
+    out[6] = g_cal_payload[6];
+    out[7] = g_cal_payload[7];
+    out[8] = g_cal_payload[8];
+    return 9U;
 }
 
 static uint8_t handle_settings_get(uint8_t *out)
 {
+    const openlcr_settings_t *s = settings_const();
     out[0] = PC_STATUS_OK;
-    if (!settings_serialize(&out[1])) {
-        return fail(out, PC_STATUS_INTERNAL);
-    }
-    return (uint8_t)(1U + SETTINGS_PAYLOAD_SIZE);
+    out[1] = s->buzzer_on;
+    out[2] = s->auto_off_code;
+    out[3] = s->continuity_code;
+    return 4U;
 }
 
 static uint8_t handle_settings_set(const uint8_t *req, uint8_t *out)
 {
-    if (!settings_deserialize(req)) {
+    uint8_t raw[SETTINGS_PAYLOAD_SIZE] = {
+        req[0], req[1], req[2], 0U, 0U, 0U, 0U, 0U
+    };
+    if (!settings_deserialize(raw)) {
         return fail(out, PC_STATUS_BAD_ARG);
     }
-    uint8_t stored = storage_save_all() ? 1U : 0U;
     out[0] = PC_STATUS_OK;
-    out[1] = stored;
-    if (!settings_serialize(&out[2])) {
-        return fail(out, PC_STATUS_INTERNAL);
-    }
-    return (uint8_t)(2U + SETTINGS_PAYLOAD_SIZE);
+    out[1] = storage_save_all() ? 1U : 0U;
+    return 2U;
 }
 
 static uint8_t handle_function_start(const uint8_t *req, uint8_t *out)
@@ -237,12 +212,11 @@ static uint8_t handle_manual_get(uint8_t *out)
     }
     uint8_t *p = out;
     *p++ = PC_STATUS_OK;
-    *p++ = fn;
     uint8_t n = manual_pc_payload(fn, p);
     if (n == 0U) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
-    return (uint8_t)(2U + n);
+    return (uint8_t)(1U + n);
 }
 
 static uint8_t handle_manual_hold(const uint8_t *req, uint8_t *out)
@@ -341,7 +315,7 @@ static uint8_t handle_read_chunk(const uint8_t *req, uint8_t *out)
 
 static const uint8_t kReqLens[0x41] = {
     [0x00] = 1U, [0x01] = 2U, [0x02] = 1U, [0x03] = 1U,
-    [0x04] = 1U, [0x05] = 1U, [0x06] = 1U, [0x07] = 9U,
+    [0x04] = 1U, [0x06] = 1U, [0x07] = 4U,
     [0x10] = 2U, [0x11] = 1U, [0x12] = 1U,
     [0x20] = 1U, [0x21] = 2U,
     [0x28] = 1U, [0x29] = 1U, [0x2A] = 1U,
@@ -359,7 +333,6 @@ static uint8_t handle_request(uint8_t cmd, const uint8_t *req, uint8_t *out)
         g_session_end = 1U;
         return 1U;
     case CMD_DIAG_GET: return handle_diag_get(out);
-    case CMD_CAL_GET: return handle_cal_get(out);
     case CMD_SETTINGS_GET: return handle_settings_get(out);
     case CMD_SETTINGS_SET: return handle_settings_set(req, out);
     case CMD_FUNCTION_START: return handle_function_start(req, out);
@@ -400,6 +373,9 @@ uint8_t pc_link_service(void)
         const uint8_t *payload = 0;
         if (!pc_parser_feed(&g_parser, (uint8_t)c, &seq, &cmd,
                             &payload, &plen)) {
+            continue;
+        }
+        if (cmd > 0x6FU) {
             continue;
         }
         g_tx[0] = 0xA5U;
@@ -536,20 +512,17 @@ void pc_link_latch_result(void)
         }
     } else if (kind == DISPATCH_DUAL_DIODE) {
         uint8_t *count_pos = p++;
-        uint8_t count = 0U;
         uint8_t emitted = 0U;
-        for (uint8_t i = 0U; i < 3U; ++i) {
+        for (uint8_t i = 0U; i < 3U && emitted < 2U; ++i) {
             if (g_measure.diode_value[i] == 0U) {
                 continue;
             }
-            ++count;
-            if (emitted < 2U) {
-                *p++ = (uint8_t)g_measure.diode_role8[i];
-                *p++ = (uint8_t)g_measure.diode_role9[i];
-                p = put16(p, g_measure.diode_value[i]);
-                ++emitted;
-            }
+            *p++ = (uint8_t)g_measure.diode_role8[i];
+            *p++ = (uint8_t)g_measure.diode_role9[i];
+            p = put16(p, g_measure.diode_value[i]);
+            ++emitted;
         }
+        uint8_t count = emitted;
         while (emitted < 2U) {
             *p++ = 0U;
             *p++ = 0U;

@@ -297,19 +297,21 @@ PC Mode is never automatic and standalone serial is silent. Enter it from
 1. Open **Tools** (hold **ZENER/MODE**), move to **PC Mode**, and press **TEST**.
    The LCD shows the framed `PC Mode` screen.
 2. Connect with [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
-   or another host implementing [PC-link v1](docs/protocols/usb-companion.md) at
+   or another host implementing [PC-link v2](docs/protocols/usb-companion.md) at
    **115200 8N1**, start with `HELLO`, and verify the `OLCR` magic.
 3. The host can request component/Zener acquisitions, manual/DHT/Pot values, IR
-   snapshots/history, diagnostics, calibration read, settings read/write and
-   bounded raw engine chunks.
+   snapshots/history, diagnostics (including read-only calibration state),
+   settings read/write and bounded raw diagnostic engine chunks.
 4. Leave PC Mode with `SESSION_END`, or hold **TEST** for about 1.5 seconds.
    Long TEST returns to standalone idle instead of powering off.
 
 While PC Mode is active, normal standalone button handling, LCD updates, beeps,
 auto-off and low-battery supervision are paused, and USART1 is enabled only for
-the session. The wire contract is documented in the
-[protocol guide](docs/protocols/usb-companion.md); the desktop host lives in the
-separate [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
+the session. Hosts use one request in flight; component/Zener acquisition
+commands are synchronous and can take seconds, so follow the timeout and
+no-blind-retry rules in the [protocol guide](docs/protocols/usb-companion.md).
+The desktop host lives in the separate
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
 repository.
 
 ## Recover or restore stock firmware
@@ -349,7 +351,7 @@ constraints, release steps, and commit guidelines.
 - [Firmware developer guide](firmware/README.md) — architecture, configuration and runtime
 - [Tooling guide](tools/README.md) — CLI reference and troubleshooting
 - [PC-link protocol](docs/protocols/usb-companion.md) — binary wire contract
-- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) — desktop PC companion implementing PC-link v1
+- [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) — reference desktop host for PC-link v2
 
 ## Stock firmware sample and license
 

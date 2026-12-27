@@ -22,7 +22,7 @@ The internal modules are kept separate by responsibility:
 | `tools/builder.py` | Clang + LLD firmware builder backend. |
 | `tools/flasher.py` | Image validation, FNIRSI update framing, carrier packaging, serial transport and ACK handling. |
 | `tools/win32serial.py` | Windows COM port discovery (SetupAPI) and serial transport, via `ctypes`. |
-| `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v1 protocol (requires the tester in PC Mode). |
+| `tools/pc_mode_hw_test.py` | Optional hardware regression for the PC-link v2 protocol (requires the tester in PC Mode). |
 | `tools/release_notes.py` | Release note renderer that appends artifact sizes/SHA-256 values and writes `SHA256SUMS` for the release workflows. |
 | `Makefile` | Shortcuts for `build`, `test` and `clean`. |
 | `firmware/` | C firmware sources, linker script and firmware developer guide. |
@@ -65,9 +65,11 @@ If you just want to run the firmware on a tester, follow this order:
 
    Wait for 116 blocks and the bootloader acknowledgement. Do not unplug
    during the transfer.
-5. **Calibrate on first boot.** With all sockets empty, let the open-socket
-   calibration finish, or short-press **ZENER/MODE** to skip and save defaults.
-   Every flash erases the calibration/settings page.
+5. **Calibrate on first boot.** With all sockets empty, wait for the
+   open-socket calibration flow (`Keep sockets open` → `Calibrating...` →
+   `Done`/`Failed`) to finish. Current firmware does not offer a skip action;
+   every flash erases the calibration/settings page, and **Restore defaults**
+   erases it again and reruns calibration.
 6. **After first boot**, standalone mode is ready. For USB control, use
    **Tools -> PC Mode** on the tester with
    [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) or
@@ -211,11 +213,16 @@ protocol check against the explicit serial port:
 python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
 ```
 
-The script exercises the v1 protocol regression (handshake, diagnostics,
-calibration read, settings write/restore, raw chunks, component/Zener
+The script exercises the v2 protocol regression (handshake, combined
+diagnostics/calibration and settings payloads, raw chunks, component/Zener
 acquisitions, manual/DHT/Pot getters, IR getters, error cases and
-`SESSION_END`) and restores the original settings. It exits PC Mode at the end
-and is intentionally separate from `make test`.
+`SESSION_END`). It uses a 30 s timeout for blocking component/Zener
+acquisitions, attempts to restore the original settings and exit PC Mode on
+both success and failure, and is intentionally separate from `make test`. If
+cleanup cannot complete (for example, the port is disconnected or cleanup is
+interrupted), hold **TEST** to leave PC Mode and verify/re-enter settings; the
+device has no cancel or status-retry deduplication for a timed-out blocking
+request.
 
 ## Troubleshooting
 

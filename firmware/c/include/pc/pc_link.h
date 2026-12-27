@@ -1,4 +1,4 @@
-/* Compact binary PC-link v1 command handlers (explicit PC Mode only). */
+/* Compact binary PC-link v2 command handlers (explicit PC Mode only). */
 #ifndef OPENLCR_C_PC_LINK_H
 #define OPENLCR_C_PC_LINK_H
 
@@ -9,11 +9,8 @@
 #define PC_STATUS_UNSUPPORTED_CMD     0x02U
 #define PC_STATUS_BAD_ARG             0x03U
 #define PC_STATUS_BAD_STATE           0x04U
-#define PC_STATUS_BUSY                0x05U
 #define PC_STATUS_NO_DATA             0x06U
 #define PC_STATUS_VERSION_UNSUPPORTED 0x07U
-#define PC_STATUS_IO_ERROR            0x08U
-#define PC_STATUS_INTERNAL            0x0FU
 
 #define PC_FUNCTION_NONE      0U
 #define PC_FUNCTION_COMPONENT 1U

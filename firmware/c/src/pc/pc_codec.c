@@ -1,4 +1,4 @@
-/* Compact PC-link v1 frame codec: CRC-8/ATM and bounded streaming parser. */
+/* Compact PC-link v2 frame codec: CRC-8/ATM and bounded streaming parser. */
 #include "pc_codec.h"
 
 #include "crc.h"

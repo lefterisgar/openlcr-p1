@@ -28,7 +28,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
 | `include/ui/`, `src/ui/` | Centralized English `STR_*` macros (`ui_strings.h`), ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
-| `include/pc/`, `src/pc/` | Bounded PC-link frame codec/parser and PC Mode v1 command handlers. |
+| `include/pc/`, `src/pc/` | Bounded PC-link frame codec/parser and PC Mode v2 command handlers. |
 | `include/system/`, `src/system/` | Vector table/reset startup, freestanding ABI helpers and integer math. |
 | `src/main.c` | Boot sequence, calibration gate, 5 ms tick loop, battery/auto-off, state machine and routing. |
 
@@ -79,8 +79,11 @@ Classification and result presentation are separate steps:
   Mode calls only `measure_dispatch_acquire()` and latches the same state into
   a compact wire packet, so PC and LCD results cannot diverge. PC-link calls
   direct application hooks (`pc_link_app_function_start/stop/get_function`)
-  with synchronous acquisition rather than a callback table. The PC-link
-  contract is in [usb-companion.md](../protocols/usb-companion.md).
+  with synchronous acquisition rather than a callback table. Blocking
+  component/Zener acquisition has no cancel or progress state, and the
+  latched result persists across function changes and PC Mode re-entry until a
+  new acquisition starts or reboot. The PC-link contract is in
+  [usb-companion.md](../protocols/usb-companion.md).
 
 The split keeps the shared acquisition decision in one place for both the
 standalone renderer and the compact PC-link result serializer.
@@ -156,12 +159,14 @@ inactive: boot leaves PA9/PA10 as inputs, keeps the USART1 APB2 clock off and
 does not enable the USART unless `OPENLCR_FEATURE_SERIAL_DIAG` is explicitly
 compiled in. Entering PC Mode enables the USART1 clock, re-applies the
 AF4/pull-up pin mux, configures USART1 with `UE | TE | RE | RXNEIE`, enables
-the IRQ28 RX interrupt (`USART1/2`) and resets a 128-byte RX ring buffer; this prevents 115200-baud bursts from overrunning the single-byte
-UART register during the 5 ms main loop. Exiting PC Mode waits for TX complete,
-disables USART1 and IRQ28, restores PA9/PA10 to inputs and gates the USART1
-APB2 clock off again. The bounded frame
-codec, CRC-8/ATM parser and v1 command handlers live under `src/pc/`; the wire
-contract is [usb-companion.md](../protocols/usb-companion.md). The host
+the IRQ28 RX interrupt (`USART1/2`) and resets a 128-byte RX ring buffer; this
+absorbs normal 115200-baud bursts while the 5 ms main loop is busy. The ring is
+not a pipeline queue: overflow silently drops bytes, and hosts must keep one
+request in flight. Exiting PC Mode waits for TX complete, disables USART1 and
+IRQ28, restores PA9/PA10 to inputs and gates the USART1 APB2 clock off again.
+The bounded frame codec, CRC-8/ATM parser and v2 command handlers live under
+`src/pc/`; the wire contract is
+[usb-companion.md](../protocols/usb-companion.md). The reference host
 implementation is
 [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
 

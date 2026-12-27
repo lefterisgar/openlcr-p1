@@ -27,7 +27,7 @@ repository.
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
 | `c/src/ui/` | ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
-| `c/src/pc/` | Bounded frame codec and PC Mode v1 command handlers. |
+| `c/src/pc/` | Bounded frame codec and PC Mode v2 command handlers. |
 | `c/src/system/` | Vector table/reset startup, freestanding ABI runtime and integer math. |
 | `c/lcrp1.ld` | Standard Cortex-M0 linker script; hard guard below the persistence page. |
 | `../tools/builder.py` | Clang + LLD build backend (no libc/libgcc). `build(directory, build_date=None)` can pin `OPENLCR_BUILD_DATE` for release tests. Sources are discovered recursively and sorted by basename so folder moves do not alter link order or the byte-identical image. |
@@ -111,8 +111,9 @@ drivers stay at `-Os` while UI/logic and the SysTick-delayed LCD use `-Oz`.
   USART1 PA9 TX/PA10 RX are used at 115200 8N1 through the CH341 bridge; the
   protocol contract is documented in
   [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
-  The host implementation is
-  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
+  The reference host is
+  [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) and
+  must target the final v2 capability/`DIAG_GET` contract.
 
 ## Configuration and UI strings
 
@@ -279,16 +280,21 @@ Non-ASCII/UTF-8 text is not supported.
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the
   PC-link main-loop branch. Direct PC-link application hooks run synchronous
-  Component/Zener acquisition and latch compact results; manual/DHT/Pot and IR continue to be
-  serviced without LCD or result/IR/manual beep output, while button-press
-  feedback still follows the Buzzer setting. `SESSION_END` sends OK first, then
-  exits; long TEST also exits to standalone idle. The compact v1 protocol covers
-  handshake/status, diagnostics, calibration read, settings read/write,
-  function control/results, manual/DHT/Pot getters and hold, IR
-  get/history/reset, and bounded raw `g_measure` chunks. The host
-  implementation is
+  Component/Zener acquisition and latch compact results; manual/DHT/Pot and IR
+  continue to be serviced without LCD or result/IR/manual beep output, while
+  button-press feedback still follows the Buzzer setting. `SESSION_END` sends
+  OK first, then exits; long TEST also exits to standalone idle. The compact
+  v2 protocol covers handshake/status, cleaned diagnostics (including read-only
+  calibration state) and settings, function control/results, manual/DHT/Pot
+  getters and hold, IR get/history/reset, and bounded raw diagnostic
+  `g_measure` chunks. Blocking Component/Zener starts have no cancel/BUSY path
+  and need generous host timeouts; the 128-byte RX ring is not a pipeline
+  queue. Full host rules are in
+  [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
+  The reference host is
   [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion);
-  `tools/pc_mode_hw_test.py` provides the optional protocol regression script.
+  `tools/pc_mode_hw_test.py` provides the optional protocol regression script
+  (30 s blocking-command timeout, best-effort cleanup on success or failure).
 - **Display refresh:** result screens use the shared title + divider header
   and reuse their title/diagram, clearing only value rows when the
   component/role layout is unchanged; non-Zener identification/idle/unknown/
@@ -322,12 +328,15 @@ Non-ASCII/UTF-8 text is not supported.
 
 ## PC companion
 
-The PC-link v1 protocol is implemented in firmware and documented in
+The PC-link v2 protocol is implemented in firmware and documented in
 [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md). The
-desktop host application is maintained separately as
-[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion).
-Reserved `RAW_IR`/`RAW_CAPTURE` streams and event subscriptions remain future
-work behind capability bits.
+reference desktop host application is maintained separately as
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) and
+must target the final v2 contract (protocol major 2, capability baseline
+`0x000007FF`, 9-byte `DIAG_GET`). Reserved `RAW_IR`/`RAW_CAPTURE` streams and
+event subscriptions remain future work behind capability bits. Raw
+`ENGINE_RAW` layout 1 is diagnostic, not a stable ABI, and should be read only
+while no function is actively changing engine state.
 
 See [../docs/firmware/architecture.md](../docs/firmware/architecture.md) for the module and
 memory overview and [../docs/recovery.md](../docs/recovery.md) for flashing

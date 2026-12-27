@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Hardware regression for the OpenLCR PC-link v1 protocol.
+"""Hardware regression for the OpenLCR PC-link v2 protocol.
 
 Run with the tester in Tools -> PC Mode, all sockets open, and pass the
 explicit CH341 serial port, for example:
     python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
-The script restores settings before exiting but exits PC Mode at SESSION_END.
+The script restores settings and exits PC Mode at SESSION_END; on failure it
+attempts the same cleanup before closing the port.
 """
 import argparse
 import os
@@ -154,7 +155,7 @@ class SerialLink:
 
 C = {
     'PING':0x00,'HELLO':0x01,'STATUS_GET':0x02,'SESSION_END':0x03,
-    'DIAG_GET':0x04,'CAL_GET':0x05,'SETTINGS_GET':0x06,'SETTINGS_SET':0x07,
+    'DIAG_GET':0x04,'SETTINGS_GET':0x06,'SETTINGS_SET':0x07,
     'FUNCTION_START':0x10,'FUNCTION_STOP':0x11,'RESULT_GET':0x12,
     'MANUAL_GET':0x20,'MANUAL_HOLD':0x21,
     'IR_GET':0x28,'IR_HISTORY_GET':0x29,'IR_RESET':0x2A,
@@ -162,8 +163,7 @@ C = {
 }
 ST = {
     'OK':0x00,'BAD_PAYLOAD':0x01,'UNSUPPORTED_CMD':0x02,'BAD_ARG':0x03,
-    'BAD_STATE':0x04,'BUSY':0x05,'NO_DATA':0x06,'VERSION_UNSUPPORTED':0x07,
-    'IO_ERROR':0x08,'INTERNAL':0x0f,
+    'BAD_STATE':0x04,'NO_DATA':0x06,'VERSION_UNSUPPORTED':0x07,
 }
 FN = {'NONE':0,'COMPONENT':1,'ZENER':2,'CONTINUITY':3,'LIVE_R':4,'POT':5,'DHT':6,'IR':7}
 KIND_NAMES = ['UNKNOWN','INDUCTOR','RESISTANCE','DUAL_RESISTANCE','DIODE','DUAL_DIODE',
@@ -187,10 +187,10 @@ def expect_status(resp, code, name, exact_len=None):
 
 def get_status(link):
     r = link.request(C['STATUS_GET'])
-    expect_status(r, ST['OK'], 'STATUS_GET', 8)
-    app, fn, flags = r[1], r[2], r[3]
-    uptime = struct.unpack_from('<I', r, 4)[0]
-    return {'app':app,'fn':fn,'flags':flags,'uptime':uptime,'raw':r}
+    expect_status(r, ST['OK'], 'STATUS_GET', 7)
+    fn, flags = r[1], r[2]
+    uptime = struct.unpack_from('<I', r, 3)[0]
+    return {'fn':fn,'flags':flags,'uptime':uptime,'raw':r}
 
 def manual_get(link, timeout=3):
     return link.request(C['MANUAL_GET'], timeout=timeout)
@@ -210,6 +210,9 @@ def check_result_get(link, expect_seq, expect_kind=None, name='RESULT_GET'):
 
 def main():
     link = SerialLink(PORT)
+    original = None
+    restore_needed = False
+    session_open = True
     try:
         # No unsolicited chatter outside/at start of PC mode
         time.sleep(0.25)
@@ -219,26 +222,32 @@ def main():
 
         # PING / HELLO / errors
         expect_status(link.request(C['PING']), ST['OK'], 'PING', 1)
-        r = link.request(C['HELLO'], b'\x01')
+        r = link.request(C['HELLO'], b'\x02')
         ok(len(r) == 18 and r[0] == ST['OK'], 'HELLO OK length=18')
         ok(r[1:5] == b'OLCR', 'HELLO magic OLCR')
         fw_version = config_version()
-        ok(r[5] == 1 and tuple(r[6:9]) == fw_version,
-           f'HELLO protocol major=1 firmware={fw_version[0]}.{fw_version[1]}.{fw_version[2]}')
+        ok(r[5] == 2 and tuple(r[6:9]) == fw_version,
+           f'HELLO protocol major=2 firmware={fw_version[0]}.{fw_version[1]}.{fw_version[2]}')
         ok(r[9] == 64, 'HELLO max_payload=64')
         caps = struct.unpack_from('<I', r, 10)[0]
-        ok((caps & 0x00000FFF) == 0x00000FFF,
+        ok((caps & 0x000007FF) == 0x000007FF,
            f'HELLO baseline capabilities present={caps:#010x}')
         layout, engine_size = struct.unpack_from('<HH', r, 14)
-        ok(layout == 1 and engine_size > 0,
+        ok(layout == 1 and engine_size == 236,
            f'HELLO engine_layout={layout} engine_size={engine_size}')
         # Repeatable HELLO preserves state
-        r2 = link.request(C['HELLO'], b'\x01')
+        r2 = link.request(C['HELLO'], b'\x02')
         ok(r2 == r, 'HELLO repeatable with identical payload')
-        expect_status(link.request(C['HELLO'], b'\x02'), ST['VERSION_UNSUPPORTED'], 'HELLO unsupported major')
+        expect_status(link.request(C['HELLO'], b'\x01'), ST['VERSION_UNSUPPORTED'], 'HELLO rejects v1 major')
         expect_status(link.request(C['HELLO'], b''), ST['BAD_PAYLOAD'], 'HELLO bad payload length')
         expect_status(link.request(0x30), ST['UNSUPPORTED_CMD'], 'unknown opcode')
         expect_status(link.request(C['STATUS_GET'], b'\x00'), ST['BAD_PAYLOAD'], 'STATUS_GET bad payload')
+        for i, bad_cmd in enumerate((0x70, 0x7F, 0x80, 0xFF)):
+            link.write(frame(0x60 + i, bad_cmd))
+        time.sleep(0.1)
+        link._read_some(0.2)
+        ok(len(link.rx) == 0, 'out-of-range opcodes silently discarded')
+        expect_status(link.request(C['PING']), ST['OK'], 'PING after out-of-range opcodes')
 
         # Bad CRC silently discarded, then parser recovers
         bad = bytearray(frame(0x77, C['PING']))
@@ -251,47 +260,43 @@ def main():
 
         # STATUS_GET
         st0 = get_status(link)
-        ok(st0['app'] == 0 and st0['fn'] == FN['NONE'], 'STATUS initial idle/NONE')
-        ok(st0['flags'] & 0x01, 'STATUS pc_mode flag set')
-        ok((st0['flags'] & 0x10) == 0, 'STATUS low_battery flag clear in PC Mode')
-        ok((st0['flags'] & 0x02) == 0, 'STATUS not busy')
-        ok((st0['flags'] & 0x04) == 0, 'STATUS result_ready initially clear')
+        ok(st0['fn'] == FN['NONE'] and st0['flags'] == 0,
+           'STATUS initial idle/NONE, flags clear')
         time.sleep(0.15)
         st1 = get_status(link)
         ok(st1['uptime'] >= st0['uptime'], 'STATUS uptime advances/non-decreasing')
 
-        # DIAG_GET / CAL_GET
+        # DIAG_GET combined diagnostics and read-only calibration fields
         r = link.request(C['DIAG_GET'])
-        expect_status(r, ST['OK'], 'DIAG_GET', 10)
-        batt, scale = struct.unpack_from('<HH', r, 1)
+        expect_status(r, ST['OK'], 'DIAG_GET', 9)
+        batt = struct.unpack_from('<H', r, 1)[0]
         ok(batt < 65535, f'DIAG battery_mv inferred {batt}')
-        ok(scale > 0, f'DIAG adc_scale inferred {scale}')
-        ok(len(r[5:8]) == 3, 'DIAG cal_t bytes present')
-        ok(r[8] == 0, 'DIAG low_seconds=0 in PC Mode')
-        ok((r[9] & 0x04) == 0, 'DIAG low-battery countdown flag clear')
-        print(f'  DIAG: battery_mv={batt}, adc_scale={scale}, t={r[5]},{r[6]},{r[7]} low_s={r[8]} flags=0x{r[9]:02x}')
-        r = link.request(C['CAL_GET'])
-        expect_status(r, ST['OK'], 'CAL_GET', 18)
-        ok((r[1] & 0x01) == 0x01, 'CAL flags cal_record_valid set')
-        print(f'  CAL: flags=0x{r[1]:02x} payload={r[2:].hex()}')
+        ok((r[3] & ~0x03) == 0, 'DIAG only IR/cal flags')
+        ok((r[3] & 0x02) == 0x02, 'DIAG cal_record_valid flag set')
+        scale = struct.unpack_from('<H', r, 4)[0]
+        ok(3000 <= scale <= 7000, f'DIAG adc_scale plausible {scale}')
+        print(f'  DIAG: battery_mv={batt}, flags=0x{r[3]:02x}, scale={scale}, '
+              f't={r[6]},{r[7]},{r[8]}')
+        expect_status(link.request(0x05), ST['UNSUPPORTED_CMD'], 'reserved opcode 0x05')
 
-        # SETTINGS read/write validation/restore
+        # SETTINGS read/write validation/restore (3 named fields)
         r = link.request(C['SETTINGS_GET'])
-        expect_status(r, ST['OK'], 'SETTINGS_GET', 9)
-        original = bytes(r[1:9])
+        expect_status(r, ST['OK'], 'SETTINGS_GET', 4)
+        original = bytes(r[1:4])
         print(f'  SETTINGS original={original.hex()}')
-        bad = bytes([0,1,1,1,0,0,0,0])
-        expect_status(link.request(C['SETTINGS_SET'], bad), ST['BAD_ARG'], 'SETTINGS_SET reserved-byte reject')
-        ok(bytes(link.request(C['SETTINGS_GET'])[1:9]) == original, 'SETTINGS unchanged after rejected write')
-        trial = bytes([0, 3, 3, 0,0,0,0,0])  # buzzer off, autooff 300s, continuity 100ohm
+        bad = bytes([0, 1, 4])  # continuity_code out of range
+        expect_status(link.request(C['SETTINGS_SET'], bad), ST['BAD_ARG'], 'SETTINGS_SET invalid field reject')
+        ok(bytes(link.request(C['SETTINGS_GET'])[1:4]) == original, 'SETTINGS unchanged after rejected write')
+        trial = bytes([0, 3, 3])  # buzzer off, autooff 300s, continuity 100ohm
+        restore_needed = True
         r = link.request(C['SETTINGS_SET'], trial)
-        expect_status(r, ST['OK'], 'SETTINGS_SET valid', 10)
-        ok(r[2:10] == trial, 'SETTINGS_SET echoes new settings')
+        expect_status(r, ST['OK'], 'SETTINGS_SET valid', 2)
         ok(r[1] == 1, f'SETTINGS_SET stored=1 ({r[1]})')
-        ok(bytes(link.request(C['SETTINGS_GET'])[1:9]) == trial, 'SETTINGS_GET reflects new settings')
+        ok(bytes(link.request(C['SETTINGS_GET'])[1:4]) == trial, 'SETTINGS_GET reflects new settings')
         r = link.request(C['SETTINGS_SET'], original)
-        expect_status(r, ST['OK'], 'SETTINGS_SET restore', 10)
-        ok(r[1] == 1 and r[2:10] == original, 'SETTINGS restore stored and echoed')
+        expect_status(r, ST['OK'], 'SETTINGS_SET restore', 2)
+        ok(r[1] == 1, 'SETTINGS restore stored')
+        restore_needed = False
 
         # READ_CHUNK validation and full raw snapshot
         expect_status(link.request(C['READ_CHUNK'], bytes([2,0,0,1])), ST['BAD_ARG'], 'READ_CHUNK unknown region')
@@ -333,8 +338,8 @@ def main():
         print(f'  component acquisition elapsed {time.monotonic()-t0:.2f}s')
         st = get_status(link)
         ok(st['fn'] == FN['COMPONENT'], 'STATUS function=COMPONENT after completion')
-        ok((st['flags'] & 0x02) == 0, 'STATUS not busy after completion')
-        ok((st['flags'] & 0x04) != 0, 'STATUS result_ready set')
+        ok((st['flags'] & ~0x07) == 0, 'STATUS reserved flags zero')
+        ok((st['flags'] & 0x01) != 0, 'STATUS result_ready set')
         rr, seq, kind = check_result_get(link, 1, name='RESULT_GET COMPONENT#1')
         ok(kind in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17), 'RESULT kind valid')
         print(f'  COMPONENT result seq={seq} kind={kind} ({KIND_NAMES[kind]}) len={len(rr)} hex={rr.hex()}')
@@ -355,7 +360,7 @@ def main():
         print(f'  zener acquisition elapsed {time.monotonic()-t0:.2f}s')
         st = get_status(link)
         ok(st['fn'] == FN['ZENER'], 'STATUS function=ZENER')
-        ok((st['flags'] & 0x04) != 0, 'STATUS result_ready after Zener')
+        ok((st['flags'] & 0x01) != 0, 'STATUS result_ready after Zener')
         rz, seqz, kindz = check_result_get(link, 3, expect_kind=17, name='RESULT_GET ZENER')
         vz, zf = struct.unpack_from('<HB', rz, 6)
         print(f'  ZENER result vz_mv={vz} flags=0x{zf:02x} hex={rz.hex()}')
@@ -367,56 +372,51 @@ def main():
         ok(get_status(link)['fn'] == FN['CONTINUITY'], 'STATUS function=CONTINUITY')
         time.sleep(0.6)
         m = manual_get(link)
-        expect_status(m, ST['OK'], 'MANUAL_GET CONTINUITY', 14)
-        ok(m[1] == FN['CONTINUITY'], 'MANUAL_GET continuity function echo')
-        ok((m[2] & ~0x03) == 0, 'MANUAL_GET continuity reserved flag bits zero')
-        res_deci = struct.unpack_from('<Q', m, 5)[0]
-        ok(m[13] in (5,10,50,100), f'MANUAL_GET continuity threshold {m[13]} valid')
-        print(f'  CONTINUITY flags=0x{m[2]:02x} roles={m[3]},{m[4]} res_deci={res_deci} threshold={m[13]}')
+        expect_status(m, ST['OK'], 'MANUAL_GET CONTINUITY', 12)
+        ok((m[1] & ~0x03) == 0, 'MANUAL_GET continuity reserved flag bits zero')
+        res_deci = struct.unpack_from('<Q', m, 4)[0]
+        print(f'  CONTINUITY flags=0x{m[1]:02x} roles={m[2]},{m[3]} res_deci={res_deci}')
         expect_status(link.request(C['MANUAL_HOLD'], b'\x01'), ST['OK'], 'MANUAL_HOLD continuity hold=1')
         m = manual_get(link)
-        ok(len(m) == 14 and (m[2] & 0x02) != 0, 'MANUAL_GET shows hold flag')
+        ok(len(m) == 12 and (m[1] & 0x02) != 0, 'MANUAL_GET shows hold flag')
         expect_status(link.request(C['MANUAL_HOLD'], b'\x01'), ST['OK'], 'MANUAL_HOLD idempotent hold=1')
         expect_status(link.request(C['MANUAL_HOLD'], b'\x02'), ST['BAD_ARG'], 'MANUAL_HOLD bad arg')
         expect_status(link.request(C['MANUAL_HOLD'], b'\x00'), ST['OK'], 'MANUAL_HOLD resume=0')
         m = manual_get(link)
-        ok((m[2] & 0x02) == 0, 'MANUAL_GET hold flag clears on resume')
+        ok((m[1] & 0x02) == 0, 'MANUAL_GET hold flag clears on resume')
         expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP CONTINUITY')
 
         # Live R
         expect_status(link.request(C['FUNCTION_START'], bytes([FN['LIVE_R']])), ST['OK'], 'FUNCTION_START LIVE_R', 1)
         time.sleep(0.6)
         m = manual_get(link)
-        expect_status(m, ST['OK'], 'MANUAL_GET LIVE_R', 14)
-        ok(m[1] == FN['LIVE_R'], 'MANUAL_GET live R function echo')
-        print(f'  LIVE_R flags=0x{m[2]:02x} roles={m[3]},{m[4]} res_deci={struct.unpack_from("<Q",m,5)[0]} threshold={m[13]}')
+        expect_status(m, ST['OK'], 'MANUAL_GET LIVE_R', 12)
+        print(f'  LIVE_R flags=0x{m[1]:02x} roles={m[2]},{m[3]} res_deci={struct.unpack_from("<Q",m,4)[0]}')
         expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP LIVE_R')
 
         # Potentiometer
         expect_status(link.request(C['FUNCTION_START'], bytes([FN['POT']])), ST['OK'], 'FUNCTION_START POT', 1)
         time.sleep(0.6)
         m = manual_get(link)
-        expect_status(m, ST['OK'], 'MANUAL_GET POT', 62)
-        ok(m[1] == FN['POT'], 'MANUAL_GET pot function echo')
-        ok((m[2] & ~0x0f) == 0, 'MANUAL_GET pot reserved flag bits zero')
-        print(f'  POT flags=0x{m[2]:02x} track={m[3]} wiper={m[4]} endpoints={m[5]},{m[6]} pos={m[7]}')
+        expect_status(m, ST['OK'], 'MANUAL_GET POT', 61)
+        ok((m[1] & ~0x0f) == 0, 'MANUAL_GET pot reserved flag bits zero')
+        print(f'  POT flags=0x{m[1]:02x} track={m[2]} wiper={m[3]} endpoints={m[4]},{m[5]} pos={m[6]}')
         expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP POT')
 
         # DHT
         expect_status(link.request(C['FUNCTION_START'], bytes([FN['DHT']])), ST['OK'], 'FUNCTION_START DHT', 1)
         time.sleep(1.5)
         m = manual_get(link)
-        expect_status(m, ST['OK'], 'MANUAL_GET DHT', 25)
-        ok(m[1] == FN['DHT'], 'MANUAL_GET dht function echo')
-        ok((m[2] & ~0x1f) == 0, 'MANUAL_GET dht reserved flag bits zero')
-        humi = struct.unpack_from('<H', m, 8)[0]
-        temp = struct.unpack_from('<h', m, 10)[0]
-        frames = struct.unpack_from('<I', m, 17)[0]
-        errors = struct.unpack_from('<I', m, 21)[0]
-        print(f'  DHT flags=0x{m[2]:02x} type={m[3]} last_status={m[4]} pins={m[5]},{m[6]},{m[7]} humi={humi} temp={temp} frames={frames} errors={errors}')
+        expect_status(m, ST['OK'], 'MANUAL_GET DHT', 24)
+        ok((m[1] & ~0x1f) == 0, 'MANUAL_GET dht reserved flag bits zero')
+        humi = struct.unpack_from('<H', m, 7)[0]
+        temp = struct.unpack_from('<h', m, 9)[0]
+        frames = struct.unpack_from('<I', m, 16)[0]
+        errors = struct.unpack_from('<I', m, 20)[0]
+        print(f'  DHT flags=0x{m[1]:02x} type={m[2]} last_status={m[3]} pins={m[4]},{m[5]},{m[6]} humi={humi} temp={temp} frames={frames} errors={errors}')
         expect_status(link.request(C['MANUAL_HOLD'], b'\x01'), ST['OK'], 'MANUAL_HOLD DHT hold=1')
         m = manual_get(link)
-        ok(len(m) == 25 and (m[2] & 0x10) != 0, 'MANUAL_GET DHT hold flag')
+        ok(len(m) == 24 and (m[1] & 0x10) != 0, 'MANUAL_GET DHT hold flag')
         expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP DHT')
 
         # Manual commands invalid after stop
@@ -427,7 +427,7 @@ def main():
         expect_status(link.request(C['FUNCTION_START'], bytes([FN['IR']])), ST['OK'], 'FUNCTION_START IR', 1)
         st = get_status(link)
         ok(st['fn'] == FN['IR'], 'STATUS function=IR')
-        ok((st['flags'] & 0x40) != 0, 'STATUS ir_capture_active set')
+        ok((st['flags'] & 0x04) != 0, 'STATUS ir_capture_active set')
         r = link.request(C['IR_GET'])
         expect_status(r, ST['OK'], 'IR_GET', 30)
         ok(r[1] & 0x02, 'IR_GET capture_active bit set')
@@ -455,6 +455,7 @@ def main():
         # SESSION_END response then serial silence (exits PC mode)
         r = link.request(C['SESSION_END'])
         expect_status(r, ST['OK'], 'SESSION_END OK', 1)
+        session_open = False
         # Verify device exited PC Mode: PING gets no response and no unsolicited bytes
         link.write(frame(0xAA, C['PING']))
         time.sleep(0.5)
@@ -463,7 +464,19 @@ def main():
 
         print(f'ALL {passed} CHECKS PASSED')
     finally:
-        link.close()
+        try:
+            if restore_needed and original is not None:
+                try:
+                    link.request(C['SETTINGS_SET'], original, timeout=1.0)
+                except Exception as exc:
+                    print(f'cleanup: settings restore failed: {exc}', file=sys.stderr)
+            if session_open:
+                try:
+                    link.request(C['SESSION_END'], timeout=1.0)
+                except Exception as exc:
+                    print(f'cleanup: SESSION_END failed: {exc}', file=sys.stderr)
+        finally:
+            link.close()
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

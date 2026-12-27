@@ -29,16 +29,25 @@
   output, and exits to standalone idle on `SESSION_END` or long TEST. USART1,
   its PA9/PA10 pin mux and the IRQ28 RX ring are opened only while PC Mode is
   active and shut down on exit.
-- **PC-link v1 protocol:** compact little-endian framing with CRC-8/ATM,
-  64-byte payload bound, handshake/capabilities, status/diagnostics/calibration
-  read, settings read/write, function control and compact latched results for
-  all engine result kinds, manual/DHT/Pot getters and hold, IR get/history/
-  reset and bounded raw `g_measure` chunks. The contract is documented in
-  [usb-companion.md](../protocols/usb-companion.md).
+- **PC-link v2 protocol:** framing remains compact little-endian CRC-8/ATM
+  with a 64-byte payload bound, v1-compatible measurement/result/IR behavior
+  and bounded raw diagnostic `g_measure` chunks. The v2 major removes
+  duplicated metadata: `STATUS_GET` is 7 bytes, `DIAG_GET` is 9 bytes with
+  read-only calibration state folded in (separate `CAL_GET` removed; opcode
+  `0x05` reserved), settings use three named fields and `SETTINGS_SET` returns
+  only `status, stored`, manual function-echo/threshold fields are dropped,
+  and `DUAL_DIODE` count matches emitted entries. Baseline capability bits are
+  `0..10` (`0x000007FF`) with `ENGINE_RAW` on bit 10. Out-of-range host
+  request opcodes `0x70..0xFF` are silently discarded. Blocking
+  component/Zener acquisition has no cancel/BUSY path; raw chunks are
+  diagnostic and coherent only when no function is mutating engine state. The
+  contract is documented in [usb-companion.md](../protocols/usb-companion.md).
 - **Companion application:** the host side is implemented separately as
   [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion), a
   desktop application covering Bench, History, Analysis, Live tools, IR lab,
-  Device, Wire console and Demo Mode. It is not part of this repository.
+  Device, Wire console and Demo Mode. It is not part of this repository and
+  must target the final v2 contract (protocol major 2, capability mask
+  `0x000007FF`, 9-byte `DIAG_GET`).
 - **Manual-mode performance:** Continuity/Live R use an active-pair fast path
   with periodic full-pair rescans and skip the unused B probe sample on the
   low-resistance branch. UI, logic, board, ADC and LCD modules use `-Oz`;
@@ -62,7 +71,7 @@
 
 The PC-side desktop implementation lives in
 [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) and
-targets the PC-link v1 contract in
+targets the PC-link v2 contract in
 [usb-companion.md](../protocols/usb-companion.md). The firmware remains usable
 standalone; PC Mode is optional and explicit.
 

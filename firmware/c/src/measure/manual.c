@@ -1561,7 +1561,6 @@ uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
     *p++ = (g_res_valid != 0U) ? g_res_rb : 0U;
     uint64_t res_deci = (g_res_valid != 0U) ? g_res_deci : 0ULL;
     p = mp_le(p, (uint32_t)res_deci, (uint32_t)(res_deci >> 32), 8U);
-    *p++ = (uint8_t)settings_continuity_ohms();
     return (uint8_t)(p - out);
 }
 

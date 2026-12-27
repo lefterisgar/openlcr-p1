@@ -59,8 +59,12 @@ available, and the firmware build/packaging tests when Clang/LLD are available.
    python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
    ```
 
-   The script restores settings, exits PC Mode at `SESSION_END`, and reports
-   the protocol regression result. It is separate from `make test`.
+   The script treats blocking component/Zener calls with a 30 s timeout,
+   reports the protocol regression result, and attempts to restore the
+   original settings and exit PC Mode at `SESSION_END` on both success and
+   failure. If cleanup cannot complete (for example, USB is unplugged or
+   cleanup is interrupted), hold TEST on the tester to leave PC Mode and
+   re-check settings. The script is separate from `make test`.
 
 Flashing is never automatic and never part of `make`; it always requires an
 explicit `--port` and `--confirm-test-device`.
@@ -106,7 +110,7 @@ explicit `--port` and `--confirm-test-device`.
 live in `firmware/c/include/config.h`; the firmware version string, About
 display and PC-link `HELLO` version bytes derive from them. Firmware releases
 use semantic versioning (`MAJOR.MINOR.PATCH`); 1.x is the stable series, while
-the separate PC-link wire protocol keeps its own `HELLO` protocol major (`1`).
+the separate PC-link wire protocol keeps its own `HELLO` protocol major (`2`).
 Tooling and the flasher GUI version lives in `tools/__init__.py` and is
 aligned with every project release tag. Build outputs use the fixed
 `artifacts/` directory and are overwritten on each build; there is no separate

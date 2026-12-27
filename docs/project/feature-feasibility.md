@@ -3,11 +3,12 @@
 > **Current direction:** standalone functionality plus explicit **PC Mode**
 > are implemented. USART1 PA9 TX/PA10 RX (115200 8N1 through the CH341
 > bridge) is opened only while PC Mode is active; RX uses the IRQ28 interrupt
-> and a 128-byte ring, and the port is shut down on exit. The compact binary v1
+> and a 128-byte ring, and the port is shut down on exit. The compact binary v2
 > protocol and baseline commands are implemented and documented in
 > [usb-companion.md](../protocols/usb-companion.md); the PC-side host is
 > implemented separately as
-> [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion). The
+> [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) and
+> must target the final v2 capability/`DIAG_GET` contract. The
 > firmware uses one standard profile with fast automatic-scan probe discharge,
 > open-socket calibration, no external battery voltage reading (removed after
 > safety/benefit audit; internal low-battery ADC supervision remains in
@@ -34,7 +35,7 @@ boot/calibration constraints.
 
 | Priority and feature | Feasibility and firmware work | Dependency | Est. flash / RAM | Risk and validation | Practical benefit |
 | --- | --- | --- | ---: | --- | --- |
-| High · USB serial result output | **Implemented.** Explicit PC Mode, IRQ28 RX ring, bounded compact binary v1 protocol, component/Zener compact results, manual/DHT/Pot getters, IR snapshots and raw engine chunks. Host implementation: [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion). | PC-side companion application (separate repository). | Implemented (128-byte RX ring) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures. | Programmatic logging and companion control. |
+| High · USB serial result output | **Implemented.** Explicit PC Mode, IRQ28 RX ring, compact CRC-8 binary v2 protocol (v1-compatible measurement/IR behavior, cleaned status/diagnostics/settings with calibration folded into `DIAG_GET`, manual response fields), component/Zener compact results, manual/DHT/Pot getters and bounded raw diagnostic engine chunks. Reference host: [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) (must match final v2 capability/`DIAG_GET` layout). | PC-side companion application (separate repository). | Implemented (128-byte RX ring) | Re-run protocol regression after firmware changes; bench-test connected components and external IR/DHT/potentiometer fixtures; verify blocking-acquisition timeouts. | Programmatic logging and companion control. |
 | High · Continuous measurement | Conditional. Requeue a completed cycle through the stock state machine and wait for idle/discharge. | Verified analog drive/discharge and duty limits. | 100–450 / 8–32 | Retest charge accumulation, sustained load, battery draw and hot swapping. | Observe intermittent or drifting components. |
 | High · Power-off timeout | Promising. Stock `TIM6` (~5 ms tick) compares `u32[0x200006F0]` against `0x2EE0` (12,000 ticks ≈ 60 s) at `0x0800613A`; OpenLCR already implements the PA8 power latch and PB9 backlight control. | Persistent setting UI & low-battery coordination. | 120–500 / 8–32 | Confirm timeout, long/short presses, low battery and discharge before off. | Bench sessions and battery life. |
 | High · Result formatting | Promising. Patch reviewed format/digit handlers after offline field mapping. | Display font and stock scales. | 80–450 / 0–32 | Golden values at all unit thresholds and clipping limits. | Fewer ambiguous readings. |

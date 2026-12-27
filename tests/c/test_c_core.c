@@ -427,10 +427,10 @@ int main(void)
         check(n == 7U && frame[0] == 0xA5U && frame[1] == 0x5AU
               && frame[2] == 1U && frame[3] == 0U && frame[4] == 0x80U
               && frame[5] == 0x00U && frame[6] == 0xA0U, "PC PING OK frame");
-        const uint8_t hello_req[1] = {1U};
+        const uint8_t hello_req[1] = {2U};
         n = pc_frame_encode(frame, 0U, 0x01U, hello_req, 1U);
         check(n == 7U && frame[3] == 0U && frame[4] == 1U
-              && frame[5] == 1U && frame[6] == 0x04U, "PC HELLO request frame");
+              && frame[5] == 2U && frame[6] == 0x0DU, "PC HELLO request frame");
         const uint8_t bad_payload[2] = {0x02U, 0x00U};
         n = pc_frame_encode(frame, 0x12U, 0xB0U, bad_payload, 1U);
         check(n == 7U && frame[6] == 0x23U, "PC UNSUPPORTED response frame");

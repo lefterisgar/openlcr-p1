@@ -11,13 +11,6 @@
 extern uint8_t g_cal_payload[16];
 extern bool g_cal_valid;
 
-/* True when any of the three timed-probe calibration offsets is nonzero. */
-static inline bool calibration_timing_nonzero(void)
-{
-    return (uint8_t)(g_cal_payload[6] | g_cal_payload[7] | g_cal_payload[8])
-           != 0U;
-}
-
 bool calibration_load_read_only(void);
 uint8_t calibration_short_state(void);
 /* Fill the working payload with stock uncalibrated defaults (scale 4940,

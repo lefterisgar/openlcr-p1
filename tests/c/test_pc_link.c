@@ -1,4 +1,4 @@
-/* Host-side tests for PC-link v1 handlers and compact result serialization. */
+/* Host-side tests for PC-link v2 handlers and compact result serialization. */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -198,36 +198,40 @@ int main(void)
     pc_link_begin();
 
     /* HELLO handshake and version/capability contract. */
-    const uint8_t hello_req[1] = {1U};
+    const uint8_t hello_req[1] = {2U};
     send_request(0x01U, hello_req, 1U);
     uint8_t plen = response_payload(0x01U);
     check(plen == 18U, "HELLO payload length");
     check(tx_buf[5] == PC_STATUS_OK, "HELLO status");
     check(memcmp(&tx_buf[6], "OLCR", 4U) == 0, "HELLO magic");
-    check(tx_buf[10] == 1U, "HELLO protocol major");
+    check(tx_buf[10] == 2U, "HELLO protocol major");
     check(tx_buf[11] == OPENLCR_VERSION_MAJOR
           && tx_buf[12] == OPENLCR_VERSION_MINOR
           && tx_buf[13] == OPENLCR_VERSION_PATCH, "HELLO firmware version");
     check(tx_buf[14] == PC_MAX_PAYLOAD, "HELLO max payload");
-    check(tx_buf[15] == 0xFFU && tx_buf[16] == 0x0FU
+    check(tx_buf[15] == 0xFFU && tx_buf[16] == 0x07U
           && tx_buf[17] == 0U && tx_buf[18] == 0U, "HELLO capabilities");
     check(tx_buf[19] == 1U && tx_buf[20] == 0U, "HELLO engine layout");
     check(tx_buf[21] == 236U && tx_buf[22] == 0U, "HELLO engine size");
+    const uint8_t hello_v1[1] = {1U};
+    send_request(0x01U, hello_v1, 1U);
+    plen = response_payload(0x01U);
+    check(plen == 1U && tx_buf[5] == PC_STATUS_VERSION_UNSUPPORTED,
+          "HELLO rejects v1 major");
 
     /* STATUS_GET is idle/synchronous and never reports busy. */
     stub_ir_capture = false;
     g_cal_valid = true;
     send_request(0x02U, 0, 0U);
     plen = response_payload(0x02U);
-    check(plen == 8U, "STATUS_GET payload length");
+    check(plen == 7U, "STATUS_GET payload length");
     check(tx_buf[5] == PC_STATUS_OK, "STATUS_GET status");
-    check(tx_buf[6] == 0U, "STATUS app_state idle");
-    check(tx_buf[7] == app_fn, "STATUS function");
-    check(tx_buf[8] == 0x21U, "STATUS flags cal_valid only");
-    uint32_t uptime = (uint32_t)tx_buf[9]
-                    | ((uint32_t)tx_buf[10] << 8)
-                    | ((uint32_t)tx_buf[11] << 16)
-                    | ((uint32_t)tx_buf[12] << 24);
+    check(tx_buf[6] == app_fn, "STATUS function");
+    check(tx_buf[7] == 0U, "STATUS flags initially clear");
+    uint32_t uptime = (uint32_t)tx_buf[8]
+                    | ((uint32_t)tx_buf[9] << 8)
+                    | ((uint32_t)tx_buf[10] << 16)
+                    | ((uint32_t)tx_buf[11] << 24);
     check(uptime == 615UL, "STATUS uptime conversion");
 
     /* Function start/stop callbacks. */
@@ -241,51 +245,71 @@ int main(void)
     check(plen == 1U && tx_buf[5] == PC_STATUS_OK
           && app_fn == PC_FUNCTION_NONE, "FUNCTION_STOP callback");
 
-    /* DIAG_GET and CAL_GET fields. */
+    /* DIAG_GET combined diagnostics and read-only calibration fields. */
     for (uint8_t i = 0U; i < 16U; ++i) {
         g_cal_payload[i] = (uint8_t)(i + 1U);
     }
     g_cal_payload[6] = 2U;
     g_cal_payload[7] = 0U;
     g_cal_payload[8] = 4U;
+    g_cal_valid = true;
+    stub_ir_switch = false;
     send_request(0x04U, 0, 0U);
     plen = response_payload(0x04U);
-    check(plen == 10U, "DIAG_GET payload length");
+    check(plen == 9U, "DIAG_GET payload length");
+    check(tx_buf[5] == PC_STATUS_OK, "DIAG_GET status");
     check(tx_buf[6] == 0xA0U && tx_buf[7] == 0x0FU, "DIAG battery mV little endian");
-    check(tx_buf[8] == 0x4CU && tx_buf[9] == 0x13U, "DIAG adc scale");
-    check(tx_buf[10] == 2U && tx_buf[11] == 0U && tx_buf[12] == 4U,
-          "DIAG calibrated timing bytes");
-    check(tx_buf[13] == 0U, "DIAG low seconds inactive");
-    check(tx_buf[14] == 0x03U, "DIAG cal flags valid+timing");
+    check(tx_buf[8] == 0x02U, "DIAG cal_record_valid flag set");
+    check(tx_buf[9] == 0x4CU && tx_buf[10] == 0x13U, "DIAG adc scale");
+    check(tx_buf[11] == 2U && tx_buf[12] == 0U && tx_buf[13] == 4U,
+          "DIAG explicit timing bytes");
+    stub_ir_switch = true;
+    send_request(0x04U, 0, 0U);
+    plen = response_payload(0x04U);
+    check(plen == 9U && tx_buf[8] == 0x03U, "DIAG IR switch flag set");
+    stub_ir_switch = false;
+    g_cal_valid = false;
+    send_request(0x04U, 0, 0U);
+    plen = response_payload(0x04U);
+    check(plen == 9U && tx_buf[8] == 0U, "DIAG cal_record_valid flag clear");
     send_request(0x05U, 0, 0U);
     plen = response_payload(0x05U);
-    check(plen == 18U, "CAL_GET payload length");
-    check(tx_buf[6] == 0x03U, "CAL_GET flags");
-    check(memcmp(&tx_buf[7], g_cal_payload, 16U) == 0, "CAL_GET payload bytes");
+    check(plen == 1U && tx_buf[5] == PC_STATUS_UNSUPPORTED_CMD,
+          "reserved opcode 0x05 rejected");
+    send_request(0x6FU, 0, 0U);
+    plen = response_payload(0x6FU);
+    check(plen == 1U && tx_buf[5] == PC_STATUS_UNSUPPORTED_CMD,
+          "unknown in-range opcode 0x6f rejected");
+    const uint8_t out_of_range[] = {0x70U, 0x7FU, 0x80U, 0xFFU};
+    for (size_t i = 0U; i < sizeof(out_of_range); ++i) {
+        check(send_request(out_of_range[i], 0, 0U) == 0U,
+              "out-of-range opcode ignored");
+        check(tx_len == 0U, "out-of-range opcode produces no response");
+    }
 
-    /* Settings serialize/deserialize and error handling. */
+    /* Settings named fields and error handling. */
     settings_reset_defaults();
     send_request(0x06U, 0, 0U);
     plen = response_payload(0x06U);
-    check(plen == 9U && tx_buf[6] == 1U && tx_buf[7] == 1U && tx_buf[8] == 1U,
+    check(plen == 4U && tx_buf[5] == PC_STATUS_OK
+          && tx_buf[6] == 1U && tx_buf[7] == 1U && tx_buf[8] == 1U,
           "SETTINGS_GET defaults");
-    const uint8_t settings_new[8] = {0U, 3U, 2U, 0U, 0U, 0U, 0U, 0U};
+    const uint8_t settings_new[3] = {0U, 3U, 2U};
     stub_storage_called = false;
-    send_request(0x07U, settings_new, 8U);
+    send_request(0x07U, settings_new, 3U);
     plen = response_payload(0x07U);
-    check(plen == 10U && tx_buf[5] == PC_STATUS_OK, "SETTINGS_SET OK");
-    check(tx_buf[6] == 1U && memcmp(&tx_buf[7], settings_new, 8U) == 0,
-          "SETTINGS_SET stored echo");
+    check(plen == 2U && tx_buf[5] == PC_STATUS_OK, "SETTINGS_SET OK");
+    check(tx_buf[6] == 1U, "SETTINGS_SET stored flag only");
     check(stub_storage_called && stub_storage_ok, "SETTINGS_SET persists record");
     check(settings_const()->buzzer_on == 0U
           && settings_const()->auto_off_code == SETTINGS_AUTO_OFF_300S
           && settings_const()->continuity_code == SETTINGS_CONT_50OHM,
           "SETTINGS_SET updates RAM");
-    const uint8_t settings_bad[8] = {0U, 1U, 1U, 1U, 0U, 0U, 0U, 0U};
-    send_request(0x07U, settings_bad, 8U);
+    const uint8_t settings_bad[3] = {0U, 1U, 4U};
+    send_request(0x07U, settings_bad, 3U);
     plen = response_payload(0x07U);
     check(plen == 1U && tx_buf[5] == PC_STATUS_BAD_ARG,
-          "SETTINGS_SET rejects reserved byte");
+          "SETTINGS_SET rejects out-of-range field");
     settings_reset_defaults();
 
     /* READ_CHUNK bounds and clamp behavior. */
@@ -368,6 +392,18 @@ int main(void)
           && tx_buf[16] == 0U && tx_buf[17] == 1U
           && tx_buf[18] == 0x56U && tx_buf[19] == 0x04U,
           "DUAL_DIODE count and entries");
+    g_measure.diode_value[0] = 0x0011U;
+    g_measure.diode_role8[0] = 2U;
+    g_measure.diode_role9[0] = 0U;
+    pc_link_latch_result();
+    send_request(0x12U, 0, 0U);
+    plen = response_payload(0x12U);
+    check(plen == 15U && tx_buf[11] == 2U && tx_buf[12] == 2U
+          && tx_buf[13] == 0U && tx_buf[14] == 0x11U
+          && tx_buf[15] == 0x00U && tx_buf[16] == 1U
+          && tx_buf[17] == 2U && tx_buf[18] == 0x23U
+          && tx_buf[19] == 0x01U,
+          "DUAL_DIODE caps count at two emitted entries");
 
     memset(&g_measure, 0, sizeof(g_measure));
     g_measure.dispatch_kind = (uint8_t)DISPATCH_ZENER;
@@ -387,9 +423,8 @@ int main(void)
     }
     send_request(0x20U, 0, 0U);
     plen = response_payload(0x20U);
-    check(plen == 14U && tx_buf[5] == PC_STATUS_OK
-          && tx_buf[6] == PC_FUNCTION_CONTINUITY
-          && memcmp(&tx_buf[7], stub_manual_payload, 12U) == 0,
+    check(plen == 13U && tx_buf[5] == PC_STATUS_OK
+          && memcmp(&tx_buf[6], stub_manual_payload, 12U) == 0,
           "MANUAL_GET payload");
     const uint8_t hold_req[1] = {1U};
     send_request(0x21U, hold_req, 1U);
@@ -422,12 +457,14 @@ int main(void)
     plen = response_payload(0x2AU);
     check(plen == 1U && tx_buf[5] == PC_STATUS_OK, "IR_RESET OK");
 
-    /* STATUS flags include result/manual/cal/IR state. */
+    /* STATUS flags include result/manual/IR state. */
     stub_manual_hold = true;
     stub_ir_capture = true;
+    app_fn = PC_FUNCTION_IR;
     send_request(0x02U, 0, 0U);
     plen = response_payload(0x02U);
-    check(plen == 8U && tx_buf[8] == 0x6DU, "STATUS flags result/hold/cal/IR");
+    check(plen == 7U && tx_buf[6] == PC_FUNCTION_IR && tx_buf[7] == 0x07U,
+          "STATUS flags result/hold/IR");
 
     /* SESSION_END acknowledges then reports exit. */
     check(send_request(0x03U, 0, 0U) == 1U, "SESSION_END returns exit");

@@ -53,9 +53,9 @@ void manual_set_pc_mode(bool on);
 bool manual_pc_set_hold(uint8_t hold);
 bool manual_hold_active(void);
 
-/* Serialize the response payload after [status, function] for the active
- * manual function (PC function IDs 3..6).  Returns the number of bytes
- * written, or 0 when no matching manual function is active. */
+/* Serialize the function-specific body after [status] for the active manual
+ * function (PC function IDs 3..6). Returns bytes written, or 0 when no
+ * matching manual function is active. */
 uint8_t manual_pc_payload(uint8_t function, uint8_t *out);
 
 #endif /* OPENLCR_C_MANUAL_H */
