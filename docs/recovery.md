@@ -97,9 +97,11 @@ open-socket calibration flow:
 2. The device waits for three consecutive open-socket readings, then shows
    `Calibrating...` followed by `Done` on success or `Failed` (defaults saved)
    on failure.
-3. There is no separate on-device recalibration command; reflash the firmware
-   to erase the persistence page and rerun calibration on first boot. A failed
-   boot calibration falls back to defaults.
+3. To recalibrate later, open **Tools → Restore defaults** and press **TEST**
+   to confirm (`Reset all data?`). This erases the persistence page, resets
+   settings to defaults and restarts the first-boot calibration flow. A failed
+   calibration falls back to defaults. Reflashing also erases the page and
+   reruns calibration.
 
 Calibration and settings are stored together in one 48-byte CRC-8 protected
 record on the final flash page. The stock record at `0x0800FFD0` is not read

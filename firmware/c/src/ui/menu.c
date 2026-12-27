@@ -571,13 +571,16 @@ menu_result_t menu_handle_event(uint8_t event)
         return back_to_list();
     }
     if (g_screen == SCREEN_CONFIRM_RESET) {
-        if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, restore defaults */
+        if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, wipe user data */
+            (void)storage_erase_page();
             settings_reset_defaults();
-            g_dirty = true;
-        } else if (event != INPUT_EVENT_MODE_SHORT) { /* back = no */
-            return MENU_RESULT_CONTINUE;
+            g_dirty = false;
+            return MENU_RESULT_RECALIBRATE;
         }
-        return back_to_list();
+        if (event == INPUT_EVENT_MODE_SHORT) { /* back = no */
+            return back_to_list();
+        }
+        return MENU_RESULT_CONTINUE;
     }
     /* Diagnostics and about detail pages: OK or back returns. */
     if (event == INPUT_EVENT_TEST_SHORT || event == INPUT_EVENT_MODE_SHORT) {

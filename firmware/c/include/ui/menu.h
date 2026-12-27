@@ -3,7 +3,8 @@
  * Implemented entries in order: Measurements submenu (Continuity / Live R /
  * DHT / Potentiometer, transient manual functions with no On/Off state),
  * PC Mode, Threshold (5/10/50/100 Ω), Buzzer, Auto-off, Diagnostics,
- * Restore defaults and About.
+ * Restore defaults (erases persisted data and re-enters first-boot
+ * calibration) and About.
  *
  * Controls:
  *   list / Measurements : TEST short = OK/edit/open, ZENER short = next item,
@@ -28,7 +29,8 @@ typedef enum {
     MENU_RESULT_CONTINUE = 0,
     MENU_RESULT_EXIT = 1,
     MENU_RESULT_OPEN = 2,
-    MENU_RESULT_PC = 3
+    MENU_RESULT_PC = 3,
+    MENU_RESULT_RECALIBRATE = 4
 } menu_result_t;
 
 /* Start the menu on a fresh list page. */

@@ -206,6 +206,8 @@ Keep **all three sockets empty** and let the tester settle:
   `Keep sockets open`, then `Calibrating...`, then `Done` or `Failed`.
 - Let the open-socket check finish to save a fresh calibration.
 - Reflashing erases the persistence page and reruns calibration on first boot.
+- To recalibrate later, use **Tools → Restore defaults** and confirm; this
+  erases the persistence page, resets settings and restarts calibration.
 - Settings and calibration live in the same flash record; every reflash erases
   them again.
 
@@ -283,7 +285,9 @@ component mode (low) or IR mode (high).
 | IR mode | Flip the side switch to IR. Short **MODE/ZENER** cycles waveform → IR Info → IR History. Short **TEST** on IR History clears history. |
 
 Tools includes **Measurements**, **PC Mode**, Threshold, Buzzer, Auto-off,
-**Diagnostics**, **Restore defaults**, and **About**.
+**Diagnostics**, **Restore defaults**, and **About**. Restore defaults erases
+the persistence page (settings and calibration) and restarts first-boot
+calibration.
 
 ## PC Mode (optional USB companion link)
 

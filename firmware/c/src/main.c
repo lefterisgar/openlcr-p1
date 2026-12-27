@@ -749,6 +749,19 @@ int main(void)
                     g_screen_state = 0U;
                     if (result == MENU_RESULT_OPEN) {
                         manual_start(menu_open_mode());
+                    } else if (result == MENU_RESULT_RECALIBRATE) {
+                        inputs_set_busy(true);
+                        input_clear_events();
+                        ui_draw_startup_screen();
+                        g_measure.sample_count = 10U;
+                        measure_reset_all_results();
+                        run_calibration_flow();
+                        inputs_set_busy(false);
+                        input_clear_events();
+                        g_idle_ticks = 0UL;
+                        g_auto_expired = 0U;
+                        g_bat_last_tick = board_tick_5ms();
+                        continue;
                     } else if (result == MENU_RESULT_PC) {
 #if OPENLCR_FEATURE_PC_LINK
                         pc_mode_enter();

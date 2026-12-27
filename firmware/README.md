@@ -89,8 +89,8 @@ drivers stay at `-Os` while UI/logic and the SysTick-delayed LCD use `-Oz`.
   calibration and lowers it on completion. The boot splash stays visible;
   only the status strip below the version line is refreshed
   (`Keep sockets open`, `Calibrating...`, `Done`/`Failed`). Calibration runs
-  only at first boot when the stored record is missing or invalid. There is no
-  Tools-menu recalibration action.
+  at first boot when the stored record is missing or invalid, and after
+  **Restore defaults** erases the persistence page and resets settings.
 - **PB3 / relay:** PB3 is the likely measurement relay/frontend control,
   driven low/config-output at the top of `lcr_init()`. Automatic measurements
   raise it for the active cycle; manual modes raise it once while active and
@@ -270,9 +270,11 @@ Non-ASCII/UTF-8 text is not supported.
   Live R, DHT, Potentiometer), PC Mode, Threshold, Buzzer, Auto-off,
   Diagnostics, Restore defaults and About. Manual functions are opened directly
   from Measurements, not toggled On/Off. Diagnostics shows the battery and
-  numeric calibration values (Scale, T21, T20, T10). Calibration runs only at
-  first boot when the stored record is missing or invalid. Settings save to
-  the persistence page with CRC-8.
+  numeric calibration values (Scale, T21, T20, T10). Calibration runs at first
+  boot when the stored record is missing or invalid, and after **Restore
+  defaults** (which erases the persistence page and resets settings before
+  entering the calibration flow). Settings save to the persistence page with
+  CRC-8.
 - **PC Mode:** Tools -> PC Mode draws the framed `PC Mode` screen, releases
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the

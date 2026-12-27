@@ -23,6 +23,9 @@ bool storage_read_calibration(uint8_t payload[16]);
  * false when the record is missing/corrupt; the caller keeps defaults. */
 bool storage_load_settings(void);
 
+/* Erase the entire final persistence page, removing calibration and settings. */
+bool storage_erase_page(void);
+
 /* Erase the persistence page and write the current calibration payload and
  * settings as one CRC-8 protected record, then verify the programmed words.
  * Requires a valid calibration payload in RAM. */

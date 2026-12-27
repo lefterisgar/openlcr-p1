@@ -82,7 +82,7 @@
 #define STR_AUTO_60S "60s"
 #define STR_AUTO_120S "120s"
 #define STR_AUTO_300S "300s"
-#define STR_CONFIRM_RESET "Reset all settings?"
+#define STR_CONFIRM_RESET "Reset all data?"
 #define STR_HINT_NO_YES "TEST:Yes ZENER:No"
 #define STR_DIAG_SCALE "Scale:"
 #define STR_DIAG_T21 "T21:"

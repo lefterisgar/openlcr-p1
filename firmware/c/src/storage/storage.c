@@ -189,6 +189,14 @@ bool storage_load_settings(void)
     return settings_deserialize(&raw[SETTINGS_PAYLOAD_OFFSET]);
 }
 
+bool storage_erase_page(void)
+{
+    flash_unlock();
+    bool ok = flash_erase_persist_page();
+    flash_lock();
+    return ok;
+}
+
 bool storage_save_all(void)
 {
     if (!g_cal_valid) {

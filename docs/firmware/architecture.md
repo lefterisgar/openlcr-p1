@@ -117,7 +117,9 @@ each reflash and calibration runs once on first boot.
   Measurements or detail pages and exits to home from the Tools list. The
   Measurements submenu holds the transient manual functions (Continuity, Live
   R, DHT, Potentiometer); settings and actions include Diagnostics, PC Mode,
-  Settings entries and About. Short MODE/ZENER toggles the Info page only for
+  Settings entries and About. Restore defaults erases the persistence page,
+  resets settings and re-enters first-boot calibration. Short MODE/ZENER
+  toggles the Info page only for
   DHT and Potentiometer; Continuity/Live R ignore it. Short MODE/ZENER never
   enters Zener mode while a manual function is active. Selecting a
   manual-function entry while PC14 is high exits straight to IR rather than

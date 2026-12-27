@@ -138,7 +138,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                          b"Buzzer", b"Auto-off",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
-                         b"Reset all settings?",
+                         b"Reset all data?",
                          b"TEST:Yes ZENER:No", b"Scale:", b"T21:", b"T20:",
                          b"T10:", b"30s", b"60s", b"120s", b"300s",
                          b"Off", b"On", b"Built:"):
@@ -233,6 +233,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('#define STR_DETAIL_HINT "TEST:OK ZENER:Back"', strings)
         self.assertNotIn("STR_CAL_HINT", strings)
         self.assertIn('#define STR_HINT_NO_YES "TEST:Yes ZENER:No"', strings)
+        self.assertIn('#define STR_CONFIRM_RESET "Reset all data?"', strings)
         self.assertIn('#define STR_IR_DECODE_FAILED "Decode failed"', strings)
         self.assertIn('#define STR_IR_RC6 "RC6"', strings)
         self.assertIn('#define STR_IR_HISTORY "IR History"', strings)
@@ -412,7 +413,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                      "kModeValues", "draw_choice_detail", "draw_choice_rows",
                      "advance_choice", "g_choice_sel",
                      "SCREEN_CALIBRATION", "ITEM_CALIBRATION",
-                     "MENU_RESULT_RECALIBRATE", "draw_calibration_detail",
+                     "draw_calibration_detail",
                      "STR_MENU_CALIBRATION", "STR_CAL_HINT"):
             self.assertNotIn(gone, menu + menu_h)
         self.assertNotIn("SCREEN_MODULES", menu)
@@ -562,7 +563,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("static menu_result_t list_test_short(void)\n{\n    switch (g_selected) {\n    case ITEM_MEASUREMENTS:", menu)
         self.assertNotIn("OK = recalibrate", menu)
         self.assertNotIn("SCREEN_CALIBRATION", menu + menu_h)
-        self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, restore defaults */", menu)
+        self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, wipe user data */", menu)
+        self.assertIn("storage_erase_page();", menu)
+        self.assertIn("return MENU_RESULT_RECALIBRATE;", menu)
+        self.assertIn("if (result == MENU_RESULT_RECALIBRATE) {", main)
+        self.assertIn("ui_draw_startup_screen();", main)
+        self.assertIn("ui_draw_calibration_status(STR_KEEP_OPEN);", main)
         self.assertIn("menu_tick_5ms();", main)
         self.assertNotIn("handle_ir_calibration", main)
         self.assertNotIn("cal_request", main)
@@ -895,6 +901,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("calibration_save_safe_record", cal + header("calibration.h").read_text(encoding="utf-8"))
         self.assertIn("storage_save_all", main)
         self.assertIn("storage_read_calibration", cal)
+        storage_c = src("storage.c").read_text(encoding="utf-8")
+        self.assertIn("bool storage_erase_page(void)", storage_c)
+        self.assertIn("flash_erase_persist_page()", storage_c)
         self.assertIn("calibration_run_open_calibration", cal)
         self.assertIn("CAL_SCALE_MIN", cal)
         self.assertIn("STORAGE_PAGE_ADDR   0x0800FE00UL", storage_h)
