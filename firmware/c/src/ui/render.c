@@ -47,11 +47,6 @@ void ui_draw_header(const char *title)
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
 }
 
-static void screen_header(const char *title)
-{
-    ui_draw_header(title);
-}
-
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
                               uint16_t fg, uint16_t bg)
 {
@@ -784,7 +779,7 @@ static void render_npn(bool pnp)
     bool full = result_begin(result_key(RK_NPN,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
     if (full) {
-        screen_header(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR);
+        ui_draw_header(pnp ? STR_PNP_TRANSISTOR : STR_NPN_TRANSISTOR);
         symbol_bjt(pnp);
     }
 
@@ -806,7 +801,7 @@ static void render_jfet(bool pnp)
     bool full = result_begin(result_key(RK_JFET,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 87U);
     if (full) {
-        screen_header(pnp ? STR_P_JFET : STR_N_JFET);
+        ui_draw_header(pnp ? STR_P_JFET : STR_N_JFET);
         symbol_jfet(pnp);
     }
 
@@ -843,7 +838,7 @@ static void render_mosfet(bool pnp)
     bool full = result_begin(result_key(RK_MOSFET,
                                         (pnp ? 0x40U : 0U) | roles_key(roles)), 95U);
     if (full) {
-        screen_header(pnp ? STR_P_MOSFET : STR_N_MOSFET);
+        ui_draw_header(pnp ? STR_P_MOSFET : STR_N_MOSFET);
         symbol_mosfet(pnp);
     }
 
@@ -869,7 +864,7 @@ static void render_igbt(bool pnp)
                                               (pnp ? 0x40U : 0U) | roles_key(roles)),
                                    87U, 90U);
     if (full) {
-        screen_header(pnp ? STR_P_IGBT : STR_N_IGBT);
+        ui_draw_header(pnp ? STR_P_IGBT : STR_N_IGBT);
         symbol_igbt(pnp);
     }
 
@@ -892,7 +887,7 @@ static void render_diode(uint16_t ir_arg, uint16_t cap_arg)
     uint32_t key = result_key(RK_DIODE, ((uint32_t)role8 << 8) | role9);
     bool full = result_begin(key, 87U);
     if (full) {
-        screen_header(STR_DIODE);
+        ui_draw_header(STR_DIODE);
         diagram_diode(role8, role9);
     }
 
@@ -985,7 +980,7 @@ static void render_dual_diode_dispatch(void)
                   | ((uint32_t)b9 << 6) | ((uint32_t)b8 << 8);
     bool full = result_begin(result_key(RK_DUAL_DIODE, bits), 87U);
     if (full) {
-        screen_header(STR_DUAL_DIODE);
+        ui_draw_header(STR_DUAL_DIODE);
         diagram_dual_diode(a9, a8, b9, b8);
     }
     text(5U, 87U, STR_VF1);
@@ -1006,7 +1001,7 @@ static void render_capacitor(void)
     uint8_t role1 = (uint8_t)(g_measure.timing_role_r1 & 0xffU);
     bool full = result_begin(result_key(RK_CAP, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
-        screen_header(STR_CAPACITANCE);
+        ui_draw_header(STR_CAPACITANCE);
         diagram_capacitor(role0, role1);
     }
 
@@ -1120,7 +1115,7 @@ static void render_inductor(void)
     bool full = result_begin(result_key(RK_INDUCTOR, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
         /* Stock passes character count 10 for the 8-character "Inductor". */
-        screen_header(STR_INDUCTOR);
+        ui_draw_header(STR_INDUCTOR);
         diagram_inductor(role0, role1);
     }
 
@@ -1170,7 +1165,7 @@ static void render_resistance(void)
     uint8_t role1 = (uint8_t)(g_measure.rl_role_r1[0] & 0xffU);
     bool full = result_begin(result_key(RK_RES, ((uint32_t)role0 << 8) | role1), 87U);
     if (full) {
-        screen_header(STR_RESISTANCE);
+        ui_draw_header(STR_RESISTANCE);
         diagram_resistor(role0, role1);
     }
     text(5U, 87U, STR_VALUE);
@@ -1233,7 +1228,7 @@ static void render_dual_resistance(uint8_t label_left, uint8_t label_mid,
                   | ((uint32_t)label_right << 16);
     bool full = result_begin(result_key(RK_DUAL_RES, bits), 87U);
     if (full) {
-        screen_header(STR_DUAL_RESISTANCE);
+        ui_draw_header(STR_DUAL_RESISTANCE);
         diagram_dual_resistor(label_left, label_mid, label_right);
     }
     text(5U, 87U, STR_L_VALUE);
@@ -1248,7 +1243,7 @@ static void render_thyristor(bool bothway)
                                         (bothway ? 0x40U : 0U)
                                         | roles_key(g_measure.roles754)), 87U);
     if (full) {
-        screen_header(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR);
+        ui_draw_header(bothway ? STR_THYRISTOR_TRIAC : STR_THYRISTOR_SCR);
         if (bothway) {
             symbol_triac();
         } else {
@@ -1274,7 +1269,7 @@ static void draw_zener_value(void)
 void render_zener_result(void)
 {
     clear_screen();
-    screen_header(STR_ZENER_DIODE);
+    ui_draw_header(STR_ZENER_DIODE);
     symbol_zener();
     text(6U, 87U, STR_VZ);
     draw_zener_value();
@@ -1337,7 +1332,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
 
     if (zener_screen) {
         clear_screen();
-        screen_header(STR_ZENER_DIODE);
+        ui_draw_header(STR_ZENER_DIODE);
         symbol_zener();
         if (measuring_zener) {
             title_centered(100U, STR_MEASURING);
@@ -1355,7 +1350,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
     } else {
         clear_screen();
         draw_stock_backdrop();
-        screen_header(identification_title(status, detail));
+        ui_draw_header(identification_title(status, detail));
     }
     g_id_cache = key;
     g_id_cache_valid = true;
@@ -1464,8 +1459,7 @@ void ui_draw_ir_info(const ir_info_t *info)
     }
     if (g_ir_info_valid == 0U || g_ir_info_layout != layout) {
         clear_screen();
-        title_centered(4U, STR_IR_INFO_TITLE);
-        lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+        ui_draw_header(STR_IR_INFO_TITLE);
         title_centered(114U, STR_IR_NEXT_HINT);
         for (uint8_t i = 0U; i < 6U; ++i) {
             g_ir_info_lines[i][0] = '\0';
@@ -1549,8 +1543,7 @@ void ui_draw_ir_history(const ir_history_t *history)
     uint8_t nonempty = (history != 0 && history->count != 0U) ? 1U : 0U;
     if (g_ir_history_valid == 0U || g_ir_history_nonempty != nonempty) {
         clear_screen();
-        title_centered(4U, STR_IR_HISTORY);
-        lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+        ui_draw_header(STR_IR_HISTORY);
         if (nonempty == 0U) {
             title_centered(54U, STR_IR_NO_FRAME);
         }
@@ -1595,8 +1588,7 @@ void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
                                  uint8_t role_a, uint8_t role_b)
 {
     clear_screen();
-    title_centered(4U, mode == 0U ? STR_CONTINUITY : STR_TEST_LIVER);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    ui_draw_header(mode == 0U ? STR_CONTINUITY : STR_TEST_LIVER);
     if (valid != 0U && role_a <= 2U && role_b <= 2U && role_a != role_b) {
         diagram_resistor(role_a, role_b);
     }
@@ -1606,8 +1598,7 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b)
 {
     clear_screen();
-    title_centered(4U, STR_POT_TITLE);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    ui_draw_header(STR_POT_TITLE);
     /* Rounded resistor track with a dark core. */
     fill_rounded_rect(30U, 22U, 98U, 34U, 3U, DIAGRAM_GREEN);
     fill_rounded_rect(32U, 24U, 96U, 32U, 2U, BG_BLACK);
@@ -1654,18 +1645,14 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
     clear_screen();
     const char *title = STR_TEST_DHT;
     uint16_t body = DIAGRAM_GRAY;
-    uint16_t title_fg = FG_WHITE;
     if (type == DHT_TYPE_DHT11) {
         title = STR_TEST_DHT11;
         body = PAD_MID_BLUE;
-        title_fg = PAD_MID_BLUE;
     } else if (type == DHT_TYPE_DHT22) {
         title = STR_TEST_DHT22;
         body = FG_WHITE;
     }
-    lcr_lcd_draw_text12(ui_center_x_cells(ui_text_cells(title)), 4U, title,
-                        title_fg, BG_BLACK);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    ui_draw_header(title);
 
     /* Trapezoid top cap (y20..25) narrowing toward the top. */
     for (uint8_t row = 0U; row < 6U; ++row) {
@@ -1759,7 +1746,7 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
              || (uint8_t)(repeat ? 1U : 0U) != g_ir_result_repeat;
     if (full) {
         clear_screen();
-        screen_header(ir_protocol_text(decoded->protocol));
+        ui_draw_header(ir_protocol_text(decoded->protocol));
         g_ir_result_protocol = decoded->protocol;
         g_ir_result_repeat = repeat ? 1U : 0U;
         g_ir_result_drawn = true;

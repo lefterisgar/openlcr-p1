@@ -525,11 +525,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ui_draw_dht_background", render)
         self.assertIn("STR_TEST_DHT11", render)
         self.assertIn("STR_TEST_DHT22", render)
-        # v28: realistic DHT housing, white DHT22 / blue DHT11 and TEST:
-        # Recheck action when no sensor is found.
+        # v28: realistic DHT housing, white DHT22 / blue DHT11 icon and TEST:
+        # Recheck action when no sensor is found. Shared title header is white.
         self.assertIn("body = FG_WHITE;", render)
         self.assertIn("body = PAD_MID_BLUE;", render)
-        self.assertIn("title_fg = PAD_MID_BLUE;", render)
+        self.assertIn("ui_draw_header(title);", render)
+        self.assertNotIn("title_fg", render)
         self.assertIn("fill_rounded_rect(59U, 20U, 69U, 25U, 2U, BG_BLACK);", render)
         self.assertIn("fill_rounded_rect(61U, 21U, 67U, 24U, 1U, body);", render)
         self.assertIn("fill_rounded_rect(44U, 26U, 84U, 52U, 1U, body);", render)
