@@ -8,7 +8,7 @@
  *     configurable auto-off paused while a button is held
  *   - state machine: idle / busy-check / measure / zener-measure / dispatch
  *   - Tools menu on long-press MODE while idle (Measurements submenu, settings,
- *     calibration, diagnostics, restore defaults, about)
+ *     diagnostics, restore defaults, about)
  *   - Zener Diode mode (PF6, reverse-insertion warning) and IR capture;
  *     IR History TEST resets IR info/history memory
  *   - PB3 brackets measurement and the complete calibration flow (including
@@ -22,6 +22,7 @@
 #include "inputs.h"
 #include "ir.h"
 #include "lcd.h"
+#include "ui_strings.h"
 #include "manual.h"
 #include "math.h"
 #include "measure.h"
@@ -79,49 +80,17 @@ static void draw_boot_splash(void)
     lcr_delay_ms(1000U);
 }
 
-/* Calibration flow used at first boot (missing/invalid record) and by
- * Tools -> Calibration.  Stock's "insert short connector / pull out short
- * connector" steps do not contribute any measurement to the stored payload:
+/* Calibration flow used at first boot (missing/invalid record).  Stock's
+ * "insert short connector / pull out short connector" steps do not contribute
+ * any measurement to the stored payload:
  * only the open-probe ADC reference and the three open-probe timed paths are
- * used.  The prompt therefore asks the user to keep all sockets open, verify
- * all three pairs read open, and let MODE skip.  All values are validated;
+ * used.  The prompt therefore asks the user to keep all sockets open and
+ * waits until all three pairs read open.  All values are validated;
  * an implausible result falls back to stock defaults (scale 4940, zero timing
  * offsets) instead of persisting corrupted calibration. */
-static void calibration_wait_buttons_release(void)
+static void run_calibration_flow(void)
 {
-    while (input_mode_pressed() || input_test_pressed()) {
-        lcr_delay_ms(10U);
-    }
-}
-
-static bool calibration_save_current(bool valid)
-{
-    g_cal_valid = valid;
-    return calibration_save_safe_record();
-}
-
-static void calibration_restore_payload(const uint8_t payload[16],
-                                        uint16_t scale, bool valid)
-{
-    for (uint32_t i = 0U; i < 16U; ++i) {
-        g_cal_payload[i] = payload[i];
-    }
-    adc_set_scale(scale);
-    g_cal_valid = valid;
-}
-
-static bool run_calibration_flow(void)
-{
-    g_measure.sample_count = 10U;
-    measure_reset_all_results();
-    uint8_t prev_payload[16];
-    for (uint32_t i = 0U; i < 16U; ++i) {
-        prev_payload[i] = g_cal_payload[i];
-    }
-    uint16_t prev_scale = adc_get_scale();
-    bool had_valid_record = g_cal_valid;
-
-    ui_draw_calibration_screen(7U);
+    ui_draw_calibration_status(STR_KEEP_OPEN);
     /* PB3 brackets the whole calibration flow, including the open-probe
      * check.  Without this, the first post-flash boot could see floating
      * probe readings inside the pair-shorted window and wait forever. */
@@ -129,18 +98,6 @@ static bool run_calibration_flow(void)
     lcr_delay_ms(20U);
     uint8_t open_hits = 0U;
     for (;;) {
-        if (input_mode_pressed()) {
-            calibration_wait_buttons_release();
-            GPIOB_BRR = (1UL << 3);
-            if (had_valid_record) {
-                calibration_restore_payload(prev_payload, prev_scale, true);
-            } else {
-                /* Remember a boot-time skip so the prompt does not recur. */
-                calibration_apply_defaults();
-                (void)calibration_save_current(true);
-            }
-            return false;
-        }
         if (calibration_short_state() == 0U) {
             ++open_hits;
             if (open_hits >= 3U) {
@@ -152,22 +109,13 @@ static bool run_calibration_flow(void)
         lcr_delay_ms(100U);
     }
 
-    ui_draw_calibration_screen(8U);
+    ui_draw_calibration_status(STR_CAL_RUNNING);
     bool ok = calibration_run_open_calibration(10U);
-    if (ok) {
-        (void)calibration_save_current(true);
-        ui_draw_calibration_screen(9U);
-    } else if (had_valid_record) {
-        calibration_restore_payload(prev_payload, prev_scale, true);
-        ui_draw_calibration_screen(11U);
-    } else {
-        calibration_apply_defaults();
-        (void)calibration_save_current(true);
-        ui_draw_calibration_screen(10U);
-    }
+    g_cal_valid = true;
+    (void)storage_save_all();
+    ui_draw_calibration_status(ok ? STR_CAL_DONE : STR_CAL_FAILED);
     GPIOB_BRR = (1UL << 3); /* PB3 low after calibration */
     lcr_delay_ms(800U);
-    return ok;
 }
 
 static void set_pf6(bool high)
@@ -682,7 +630,7 @@ int main(void)
     if (!g_cal_valid) {
         inputs_set_busy(true);
         input_clear_events();
-        (void)run_calibration_flow();
+        run_calibration_flow();
         inputs_set_busy(false);
         input_clear_events();
     }
@@ -799,16 +747,7 @@ int main(void)
                     menu_flush_settings();
                     g_menu_active = 0U;
                     g_screen_state = 0U;
-                    if (result == MENU_RESULT_RECALIBRATE) {
-                        inputs_set_busy(true);
-                        input_clear_events();
-                        (void)run_calibration_flow();
-                        inputs_set_busy(false);
-                        input_clear_events();
-                        g_idle_ticks = 0UL;
-                        g_auto_expired = 0U;
-                        g_bat_last_tick = board_tick_5ms();
-                    } else if (result == MENU_RESULT_OPEN) {
+                    if (result == MENU_RESULT_OPEN) {
                         manual_start(menu_open_mode());
                     } else if (result == MENU_RESULT_PC) {
 #if OPENLCR_FEATURE_PC_LINK

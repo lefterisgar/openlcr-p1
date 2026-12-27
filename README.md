@@ -202,10 +202,10 @@ tester restarts into its first-boot calibration flow.
 
 Keep **all three sockets empty** and let the tester settle:
 
-- The LCD shows `Calibration page` / `Remove all parts` / `Keep sockets open`.
-- Let the open-socket check finish to save a fresh calibration, **or**
-  short-press **ZENER/MODE** to skip it and save safe defaults for now.
-- You can recalibrate later from **Tools → Calibration → TEST**.
+- Below `OpenLCR vX.Y.Z` on the boot splash, the status line shows
+  `Keep sockets open`, then `Calibrating...`, then `Done` or `Failed`.
+- Let the open-socket check finish to save a fresh calibration.
+- Reflashing erases the persistence page and reruns calibration on first boot.
 - Settings and calibration live in the same flash record; every reflash erases
   them again.
 
@@ -282,8 +282,8 @@ component mode (low) or IR mode (high).
 | Manual modes | **Tools → Measurements** opens Continuity, Live R, DHT, or Potentiometer. **TEST** toggles Hold/Resume; **long MODE/ZENER** opens Tools and stops the function. |
 | IR mode | Flip the side switch to IR. Short **MODE/ZENER** cycles waveform → IR Info → IR History. Short **TEST** on IR History clears history. |
 
-Tools includes **Measurements**, **PC Mode**, **Calibration**, Threshold, Buzzer,
-Auto-off, **Diagnostics**, **Restore defaults**, and **About**.
+Tools includes **Measurements**, **PC Mode**, Threshold, Buzzer, Auto-off,
+**Diagnostics**, **Restore defaults**, and **About**.
 
 ## PC Mode (optional USB companion link)
 

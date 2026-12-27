@@ -36,15 +36,6 @@ bool g_cal_valid;
 #define CAL_SCALE_MIN     3000U
 #define CAL_SCALE_MAX     7000U
 
-static void apply_recorded_scale(void)
-{
-    uint16_t scale = (uint16_t)g_cal_payload[12]
-                   | (uint16_t)((uint16_t)g_cal_payload[13] << 8);
-    if (scale >= CAL_SCALE_MIN && scale <= CAL_SCALE_MAX) {
-        adc_set_scale(scale);
-    }
-}
-
 void calibration_apply_defaults(void)
 {
     for (uint32_t i = 0; i < 16UL; ++i) {
@@ -57,29 +48,20 @@ void calibration_apply_defaults(void)
 
 bool calibration_load_read_only(void)
 {
-    uint8_t payload[16];
-    if (storage_read_calibration(payload)) {
-        uint16_t scale = (uint16_t)payload[12]
-                       | (uint16_t)((uint16_t)payload[13] << 8);
-        bool timing_ok = true;
-        for (uint32_t i = 6U; i <= 8U; ++i) {
-            if (payload[i] != 0U && payload[i] > 200U) {
-                timing_ok = false;
-            }
-        }
+    if (storage_read_calibration(g_cal_payload)) {
+        uint16_t scale = (uint16_t)g_cal_payload[12]
+                       | (uint16_t)((uint16_t)g_cal_payload[13] << 8);
+        bool timing_ok = g_cal_payload[6] <= 200U
+                      && g_cal_payload[7] <= 200U
+                      && g_cal_payload[8] <= 200U;
         if (scale >= CAL_SCALE_MIN && scale <= CAL_SCALE_MAX && timing_ok) {
-            for (uint32_t i = 0U; i < 16UL; ++i) {
-                g_cal_payload[i] = payload[i];
-            }
             g_cal_valid = true;
-            apply_recorded_scale();
+            adc_set_scale(scale);
             return true;
         }
     }
     g_cal_valid = false;
-    for (uint32_t i = 0; i < 16UL; ++i) {
-        g_cal_payload[i] = 0U;
-    }
+    calibration_apply_defaults();
     return false;
 }
 
@@ -231,36 +213,28 @@ bool calibration_run_open_calibration(uint8_t sample_count)
 {
     calibration_apply_defaults();
     if (!calibration_calibrate_adc_scale(sample_count)) {
-        calibration_apply_defaults();
         return false;
     }
     probe_drive(0x0200U, false);
     uint8_t cal8 = calibration_calibrate_timed_probe_path(2U, 1U);
     if (cal8 == 0U || cal8 > 200U) {
-        calibration_apply_defaults();
-        return false;
+        goto fail;
     }
     probe_drive(0x0200U, false);
     uint8_t cal7 = calibration_calibrate_timed_probe_path(2U, 0U);
     if (cal7 == 0U || cal7 > 200U) {
-        calibration_apply_defaults();
-        return false;
+        goto fail;
     }
     probe_drive(0x0200U, false);
     uint8_t cal6 = calibration_calibrate_timed_probe_path(1U, 0U);
     if (cal6 == 0U || cal6 > 200U) {
-        calibration_apply_defaults();
-        return false;
+        goto fail;
     }
     g_cal_payload[8] = cal8;
     g_cal_payload[7] = cal7;
     g_cal_payload[6] = cal6;
     return true;
-}
-
-/* Persist the current calibration payload together with user settings on the
- * final flash page. storage.c owns all flash operations and record layout. */
-bool calibration_save_safe_record(void)
-{
-    return storage_save_all();
+fail:
+    calibration_apply_defaults();
+    return false;
 }

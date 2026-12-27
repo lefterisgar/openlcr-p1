@@ -38,7 +38,7 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b);
 void ui_draw_manual_info_backdrop(const char *title, const char *hint);
 void ui_reset_ir_result_screen(void);
-void ui_draw_calibration_screen(uint8_t step);
+void ui_draw_calibration_status(const char *text);
 void ui_draw_low_power_screen(uint8_t seconds);
 void ui_update_low_power_seconds(uint8_t seconds);
 

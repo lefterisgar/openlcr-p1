@@ -263,12 +263,11 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   measurement is busy: automatic scans, dispatch acquisitions and Zener
   sampling complete and release the frontend normally, matching stock, which
   has no mid-measurement cancellation path.
-- **Calibration:** open-socket flow (socket pads 1/2/3, MODE skip), PB3
+- **Calibration:** open-socket flow (boot-splash status line), PB3
   bracketing, validation of ADC scale (`3000..7000`) and timing bytes (`0` for
   defaults or `1..200`) on save and record load, with defaults fallback on
-  first boot or previous-calibration retention when recalibrating. The
-  Calibration menu page shows status/action while Diagnostics holds the
-  numeric calibration values. Standard builds persist calibration and settings
+  first boot. Diagnostics holds the numeric calibration values. Standard
+  builds persist calibration and settings
   together in one CRC-8 protected record on the final flash page
   `0x0800FE00–0x08010000`.
 - **Manual functions (transient, opened from Tools → Measurements; no

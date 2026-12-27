@@ -231,7 +231,7 @@ OpenLCR handles this in clean C:
   limits remain unverified.
 - **IR History:** short TEST on the IR History page resets IR info/history
   memory and the cached last waveform; it is not a calibration trigger
-  (calibration is Tools → Calibration only).
+  (calibration runs only on first boot when the record is missing/invalid).
 - **Display:** the bit-banged ST7735 driver asserts PB6 (CS) once during init
   and leaves it low (the display is the only device on those GPIO lines),
   clocks bytes with an unrolled loop and uses single-window writes for lines.

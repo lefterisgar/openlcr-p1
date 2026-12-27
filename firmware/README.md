@@ -81,14 +81,16 @@ drivers stay at `-Os` while UI/logic and the SysTick-delayed LCD use `-Oz`.
 - **Calibration validation:** ADC scale must be `3000..7000` and timing bytes
   must be `0` (default offsets) or `1..200`; implausible results are never
   persisted. On a fresh/invalid record failure falls back to defaults (scale
-  `4940`, zero timing) and shows `Using defaults`; recalibrating a device with
-  a valid record keeps the previous calibration and shows `Keeping previous`.
-  Records with an invalid scale or timing bytes are rejected on load.
-- **Calibration flow:** `run_calibration_flow()` resets measurement sample
-  count to the stock default, raises PB3 and waits 20 ms before the open-probe
-  check, holds PB3 through calibration and lowers it on skip/completion.
-  Calibration runs at first boot or from Tools → Calibration → TEST
-  recalibrate; TEST in IR mode does not start calibration. MODE skips.
+  `4940`, zero timing) and shows `Failed`. Records with an invalid scale or
+  timing bytes are rejected on load.
+- **Calibration flow:** boot initialization resets measurement state and
+  restores the stock sample count first; `run_calibration_flow()` then raises
+  PB3 and waits 20 ms before the open-probe check, holds PB3 through
+  calibration and lowers it on completion. The boot splash stays visible;
+  only the status strip below the version line is refreshed
+  (`Keep sockets open`, `Calibrating...`, `Done`/`Failed`). Calibration runs
+  only at first boot when the stored record is missing or invalid. There is no
+  Tools-menu recalibration action.
 - **PB3 / relay:** PB3 is the likely measurement relay/frontend control,
   driven low/config-output at the top of `lcr_init()`. Automatic measurements
   raise it for the active cycle; manual modes raise it once while active and
@@ -168,7 +170,7 @@ Non-ASCII/UTF-8 text is not supported.
   held (release/MODE_REL stops); long TEST backs out of Measurements or a
   detail page to the Tools list, while long TEST on the Tools list leaves to
   home (hold TEST again at home to power off). Detail hints remain
-  `TEST:OK ZENER:Back`, `TEST:Recal ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
+  `TEST:OK ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
   the PC14 switch while Tools is open saves and exits directly into that mode;
   selecting a manual function while PC14 is already high also exits straight
   to IR instead of briefly starting it. While a manual function is active,
@@ -265,12 +267,12 @@ Non-ASCII/UTF-8 text is not supported.
   Identical non-repeat frames within 150 ms are treated as one button press,
   suppressing duplicate beeps, frame counts and history entries.
 - **Tools menu:** paged overlay with the Measurements submenu (Continuity,
-  Live R, DHT, Potentiometer), PC Mode, Calibration, Threshold, Buzzer,
-  Auto-off, Diagnostics, Restore defaults and About. Manual functions are opened
-  directly from Measurements, not toggled On/Off. Calibration shows
-  `Calibrated` or `Using defaults` status plus the recalculate action;
-  Diagnostics shows the battery and numeric calibration values (Scale, T21,
-  T20, T10). Settings save to the persistence page with CRC-8.
+  Live R, DHT, Potentiometer), PC Mode, Threshold, Buzzer, Auto-off,
+  Diagnostics, Restore defaults and About. Manual functions are opened directly
+  from Measurements, not toggled On/Off. Diagnostics shows the battery and
+  numeric calibration values (Scale, T21, T20, T10). Calibration runs only at
+  first boot when the stored record is missing or invalid. Settings save to
+  the persistence page with CRC-8.
 - **PC Mode:** Tools -> PC Mode draws the framed `PC Mode` screen, releases
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the

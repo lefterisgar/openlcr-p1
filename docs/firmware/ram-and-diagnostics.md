@@ -149,26 +149,26 @@ calls `startup_calibration_path` (`0x08003E60`):
   valid-path omission), and `measure.c` subtracts payload `+6/+7/+8` in the
   timed-probe path like stock. Records with an out-of-range scale or timing
   bytes outside `0` (default offsets) / `1..200` are rejected.
-- **Open-socket calibration flow:** when no valid record exists (or the user
-  starts Tools → Calibration), `main.c` shows the open-socket prompt with
-  socket pads 1/2/3, waits for three consecutive all-open checks, runs
-  calibration with PB3 bracketing, validates ADC scale (`3000..7000`) and
-  timing bytes (`0` for defaults or `1..200`), and falls back to defaults (scale `4940`, zero
-  timing) on failure. MODE skips; a boot-time skip/failure saves defaults so
-  the prompt does not recur, while interactive recalibration preserves a
-  previously valid payload on skip/failure. The stock short-connector wizard
-  is intentionally replaced because only the open-probe measurements enter
-  the persisted payload.
+- **Open-socket calibration flow:** when no valid record exists, `main.c`
+  keeps the boot splash on screen and updates only the status line below
+  `OpenLCR vX.Y.Z` (`Keep sockets open`, `Calibrating...`, `Done`/`Failed`).
+  It waits for three consecutive all-open checks, runs calibration with PB3
+  bracketing, validates ADC scale (`3000..7000`) and timing bytes (`0` for
+  defaults or `1..200`), and falls back to defaults (scale `4940`, zero
+  timing) on failure. A calibration failure saves defaults so the prompt does
+  not recur. The stock short-connector wizard is intentionally replaced
+  because only the open-probe measurements enter the persisted payload.
 - **Persistence:** the firmware writes one 48-byte CRC-8 protected record
   (calibration and settings) to the final page `0x0800FE00–0x08010000` using
   stock-equivalent flash unlock/erase/program/status checks, guarded by static
   assertions and the build-size limit. The rest of the page stays erased. The
   updater writes `0xFF` to the final page on every flash, so a newly flashed
   image runs calibration once.
-- **Recalibration:** available only from Tools → Calibration → TEST; TEST is
-  not a calibration trigger in IR mode or component mode (component mode
-  TEST starts a measurement as usual). On IR History, short TEST resets IR
-  info/history memory and the cached last waveform.
+- **Recalibration:** there is no on-device menu action; reflashing erases the
+  persistence page and reruns first-boot calibration. TEST is never a
+  calibration trigger (component mode TEST starts a measurement as usual; on
+  IR History short TEST resets IR info/history memory and the cached last
+  waveform).
 
 ---
 
@@ -357,12 +357,14 @@ accuracy; those remain hardware-characterization questions.
 
 OpenLCR replaces the stock insert/pull short-connector prompts with an
 open-socket calibration flow because only the open-probe ADC0 reference and
-three open-probe timed paths enter the payload. The wizard shows socket pads
-1/2/3, waits for three consecutive all-open checks, runs calibration with PB3
-bracketing, validates ADC scale (`3000..7000`) and timing bytes (`0` for
-defaults or `1..200`), and falls back to defaults (`scale 4940`, zero timing)
-on failure. Standard builds persist calibration and settings together in one
-CRC-8 protected record on the final page `0x0800FE00–0x08010000`.
+three open-probe timed paths enter the payload. On first boot the boot splash
+stays visible and only its status line below `OpenLCR vX.Y.Z` changes
+(`Keep sockets open`, `Calibrating...`, `Done`/`Failed`). It waits for three
+consecutive all-open checks, runs calibration with PB3 bracketing, validates
+ADC scale (`3000..7000`) and timing bytes (`0` for defaults or `1..200`), and
+falls back to defaults (`scale 4940`, zero timing) on failure. Standard builds
+persist calibration and settings together in one CRC-8 protected record on the
+final page `0x0800FE00–0x08010000`.
 
 Raw ADC helpers expose stock conversion start/wait/data reads with bounded
 timeouts. `acquire_esr`/`acquire_voltage_loss` and `zener_sample_and_scale`

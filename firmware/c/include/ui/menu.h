@@ -2,17 +2,16 @@
  *
  * Implemented entries in order: Measurements submenu (Continuity / Live R /
  * DHT / Potentiometer, transient manual functions with no On/Off state),
- * PC Mode, Calibration (status and recalibrate action), Threshold
- * (5/10/50/100 Ω), Buzzer, Auto-off, Diagnostics, Restore defaults and
- * About.
+ * PC Mode, Threshold (5/10/50/100 Ω), Buzzer, Auto-off, Diagnostics,
+ * Restore defaults and About.
  *
  * Controls:
  *   list / Measurements : TEST short = OK/edit/open, ZENER short = next item,
  *           ZENER long = continuous next while held,
  *           TEST long = leave menu to home from Tools / back to Tools from
  *           submenu or detail pages (hold TEST again at home to power off)
- *   detail        : TEST short = OK/back (calibration: recalibrate;
- *                   confirm: yes), ZENER short/long = back/no,
+ *   detail        : TEST short = OK/back (confirm: yes), ZENER short/long =
+ *                   back/no,
  *                   TEST long = back to list
  * Opening disables Zener/PF6 and IR; flipping the PC14 IR/transistor switch
  * exits the menu to that mode, and selecting a manual-function entry while
@@ -28,9 +27,8 @@
 typedef enum {
     MENU_RESULT_CONTINUE = 0,
     MENU_RESULT_EXIT = 1,
-    MENU_RESULT_RECALIBRATE = 2,
-    MENU_RESULT_OPEN = 3,
-    MENU_RESULT_PC = 4
+    MENU_RESULT_OPEN = 2,
+    MENU_RESULT_PC = 3
 } menu_result_t;
 
 /* Start the menu on a fresh list page. */

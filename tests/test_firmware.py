@@ -134,11 +134,11 @@ class CFirmwareBuildTests(unittest.TestCase):
                         b"s power off in", b"Backlight", b"Continuity thresh",
                         b"Not available yet", b"Waiting..."):
                 self.assertNotIn(old, raw)
-            for item in (b"Tools", b"Measurements", b"Continuity", b"Threshold", b"Calibrated",
-                         b"Buzzer", b"Auto-off", b"Calibration",
+            for item in (b"Tools", b"Measurements", b"Continuity", b"Threshold",
+                         b"Buzzer", b"Auto-off",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
-                         b"TEST:Recal ZENER:Back", b"Reset all settings?",
+                         b"Reset all settings?",
                          b"TEST:Yes ZENER:No", b"Scale:", b"T21:", b"T20:",
                          b"T10:", b"30s", b"60s", b"120s", b"300s",
                          b"Off", b"On", b"Built:"):
@@ -164,10 +164,19 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertNotIn(b"OHM", raw)
             self.assertNotIn(b"KOHM", raw)
             self.assertNotIn(b"MOHM", raw)
-            self.assertIn(b"Calibration page", raw)
-            self.assertIn(b"Remove all parts", raw)
-            self.assertIn(b"Calibrated", raw)
-            self.assertIn(b"Saved", raw)
+            self.assertIn(b"Keep sockets open", raw)
+            self.assertIn(b"Calibrating...", raw)
+            self.assertIn(b"Done", raw)
+            self.assertIn(b"Failed", raw)
+            self.assertNotIn(b"Calibration page", raw)
+            self.assertNotIn(b"MODE: Skip", raw)
+            self.assertNotIn(b"Calibrated", raw)
+            self.assertNotIn(b"Calibration failed", raw)
+            self.assertNotIn(b"Using defaults", raw)
+            self.assertNotIn(b"Remove all parts", raw)
+            self.assertNotIn(b"Keeping previous", raw)
+            self.assertNotIn(b"Saved", raw)
+            self.assertNotIn(b"TEST:Recal", raw)
             self.assertIn(b"TEST: Measure", raw)
             self.assertIn(b"Zener Diode", raw)
             self.assertIn(b"Vz:", raw)
@@ -222,7 +231,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("STR_PLACEHOLDER", strings)
         self.assertIn('#define STR_MENU_HINT "TEST:OK ZENER:Next"', strings)
         self.assertIn('#define STR_DETAIL_HINT "TEST:OK ZENER:Back"', strings)
-        self.assertIn('#define STR_CAL_HINT "TEST:Recal ZENER:Back"', strings)
+        self.assertNotIn("STR_CAL_HINT", strings)
         self.assertIn('#define STR_HINT_NO_YES "TEST:Yes ZENER:No"', strings)
         self.assertIn('#define STR_IR_DECODE_FAILED "Decode failed"', strings)
         self.assertIn('#define STR_IR_RC6 "RC6"', strings)
@@ -235,8 +244,17 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("STR_MENU_THRESHOLD", strings)
         self.assertNotIn("STR_MENU_EXTRAS", strings)
         self.assertIn('#define STR_CONTINUITY "Continuity"', strings)
-        self.assertIn('#define STR_CALIBRATED "Calibrated"', strings)
-        self.assertIn('#define STR_CAL_KEPT "Keeping previous"', strings)
+        self.assertIn('#define STR_KEEP_OPEN "Keep sockets open"', strings)
+        self.assertIn('#define STR_CAL_RUNNING "Calibrating..."', strings)
+        self.assertIn('#define STR_CAL_DONE "Done"', strings)
+        self.assertIn('#define STR_CAL_FAILED "Failed"', strings)
+        self.assertNotIn("STR_CALIBRATED", strings)
+        self.assertNotIn("STR_USING_DEFAULTS", strings)
+        self.assertNotIn("STR_CAL_PAGE", strings)
+        self.assertNotIn("STR_MODE_SKIP", strings)
+        self.assertNotIn("STR_CAL_KEPT", strings)
+        self.assertNotIn("STR_MENU_CALIBRATION", strings)
+        self.assertNotIn("Remove all parts", strings)
         self.assertIn('#define STR_AUTO_300S "300s"', strings)
         self.assertIn('#define STR_HOLD_INFO_HINT "TEST:Hold ZENER:Info"', strings)
         self.assertIn('#define STR_CAPACITANCE "Capacitor"', strings)
@@ -344,9 +362,9 @@ class CFirmwareBuildTests(unittest.TestCase):
         calibration = src("calibration.c").read_text(encoding="utf-8")
         dht = src("dht.c").read_text(encoding="utf-8")
         for item in ("STR_MENU_MEASUREMENTS", "STR_MANUAL_THRESH", "STR_CONTINUITY",
-                     "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF", "STR_MENU_CALIBRATION",
+                     "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
                      "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
-                     "STR_CAL_HINT", "STR_CONFIRM_RESET", "STR_CALIBRATED",
+                     "STR_CONFIRM_RESET",
                      "STR_DIAG_SCALE", "STR_ABOUT_AUTHOR", "STR_ABOUT_GITHUB",
                      "STR_ABOUT_BUILT", "STR_TEST_LIVER",
                      "STR_TEST_DHT", "STR_POT_TITLE",
@@ -361,7 +379,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         enum_block = menu.split("/* List order; must match kMenuItems[]. */", 1)[1].split("};", 1)[0]
         self.assertEqual(
             re.findall(r"\bITEM_[A-Z_]+\b", enum_block),
-            ["ITEM_MEASUREMENTS", "ITEM_PC_MODE", "ITEM_CALIBRATION",
+            ["ITEM_MEASUREMENTS", "ITEM_PC_MODE",
              "ITEM_CONT_THRESH", "ITEM_BUZZER", "ITEM_AUTO_OFF",
              "ITEM_DIAGNOSTICS", "ITEM_DEFAULTS", "ITEM_ABOUT", "ITEM_COUNT"],
         )
@@ -370,7 +388,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         )[1].split("};", 1)[0]
         self.assertEqual(
             re.findall(r"STR_[A-Z0-9_]+", items_block),
-            ["STR_MENU_MEASUREMENTS", "STR_PC_MODE", "STR_MENU_CALIBRATION",
+            ["STR_MENU_MEASUREMENTS", "STR_PC_MODE",
              "STR_MANUAL_THRESH", "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
              "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT"],
         )
@@ -383,7 +401,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
                    "settings_reset_defaults", "storage_save_all",
-                   "MENU_RESULT_RECALIBRATE", "MENU_RESULT_OPEN",
+                   "MENU_RESULT_OPEN",
                    "menu_open_mode", "draw_page_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
                    "kManualModes[4]", "kMeasurementItems[4]",
@@ -392,7 +410,10 @@ class CFirmwareBuildTests(unittest.TestCase):
             self.assertIn(fn, menu + menu_h)
         for gone in ("SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices",
                      "kModeValues", "draw_choice_detail", "draw_choice_rows",
-                     "advance_choice", "g_choice_sel"):
+                     "advance_choice", "g_choice_sel",
+                     "SCREEN_CALIBRATION", "ITEM_CALIBRATION",
+                     "MENU_RESULT_RECALIBRATE", "draw_calibration_detail",
+                     "STR_MENU_CALIBRATION", "STR_CAL_HINT"):
             self.assertNotIn(gone, menu + menu_h)
         self.assertNotIn("SCREEN_MODULES", menu)
         self.assertNotIn("SCREEN_TEST_MODE", menu)
@@ -519,7 +540,14 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("manual_toggle_hold();", main)
         self.assertIn("} else if (manual_mode_active()) {\n            g_idle_ticks = 0UL;\n            g_auto_expired = 0U;\n            manual_toggle_hold();", main)
         self.assertIn("if (event != 0U) {\n            g_idle_ticks = 0UL;\n            g_auto_expired = 0U;\n        }", main)
-        self.assertIn("ui_draw_calibration_screen(11U)", main)
+        self.assertIn("ui_draw_calibration_status(ok ? STR_CAL_DONE : STR_CAL_FAILED);", main)
+        self.assertIn("void ui_draw_calibration_status(const char *text)", render)
+        startup_fn = render.split("void ui_draw_startup_screen(void)", 1)[1].split("}", 1)[0]
+        self.assertIn("clear_screen();", startup_fn)
+        self.assertIn("title_centered(78U, OPENLCR_VERSION_STRING);", startup_fn)
+        self.assertNotIn("calibration_wait_buttons_release", main)
+        self.assertIn("lcr_lcd_fill_rect(0U, 92U, 128U, 36U, BG_BLACK);", render)
+        self.assertIn("title_centered(104U, text);", render)
         self.assertIn("g_measure.sample_count = 10U;", manual)
         self.assertIn("ui_center_x_cells", menu)
         self.assertIn("ui_text_append", manual + render + header("ui_text.h").read_text(encoding="utf-8"))
@@ -532,7 +560,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {", menu)
         self.assertIn("g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);", menu)
         self.assertIn("static menu_result_t list_test_short(void)\n{\n    switch (g_selected) {\n    case ITEM_MEASUREMENTS:", menu)
-        self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = recalibrate */", menu)
+        self.assertNotIn("OK = recalibrate", menu)
+        self.assertNotIn("SCREEN_CALIBRATION", menu + menu_h)
         self.assertIn("if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, restore defaults */", menu)
         self.assertIn("menu_tick_5ms();", main)
         self.assertNotIn("handle_ir_calibration", main)
@@ -562,10 +591,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ir_reset_info", main)
         self.assertIn("if (ir_switch && zener_enabled())", main)
         self.assertIn("if (input_ir_switch_high()) {", main)
-        flow = main.split("static bool run_calibration_flow", 1)[1].split("static void set_pf6", 1)[0]
+        flow = main.split("static void run_calibration_flow", 1)[1].split("static void set_pf6", 1)[0]
         self.assertIn("GPIOB_BSRR = (1UL << 3)", flow)
         self.assertLess(flow.index("GPIOB_BSRR = (1UL << 3)"), flow.index("calibration_short_state"))
         self.assertIn("GPIOB_BRR = (1UL << 3)", flow)
+        self.assertNotIn("input_mode_pressed", flow)
+        self.assertNotIn("wait_buttons_release", flow)
         self.assertNotIn("measure_cancel", measure + main + extra + render
                          + header("measure.h").read_text(encoding="utf-8"))
         self.assertNotIn("abort_measurement_cleanup", main)
@@ -703,7 +734,10 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("if (g_ir_screen == IR_SCREEN_HISTORY)", main)
         self.assertIn("if (++g_bat_low_count >= 2U)", main)
         self.assertIn("g_bat_low_count = 0U;", main)
-        self.assertIn("measure_reset_all_results();\n    uint8_t prev_payload[16];", main)
+        self.assertIn("static void run_calibration_flow(void)\n{\n    ui_draw_calibration_status(STR_KEEP_OPEN);", main)
+        self.assertNotIn("prev_payload", main)
+        self.assertNotIn("calibration_restore_payload", main)
+        self.assertNotIn("had_valid_record", main)
         self.assertIn("discharge_and_check_probes()", calibration)
         self.assertNotIn("CLS_BATTERY", measure)
         self.assertIn("resistance_status", manual)
@@ -856,8 +890,10 @@ class CFirmwareBuildTests(unittest.TestCase):
     def test_persistence_record_uses_final_flash_page(self):
         cal = src("calibration.c").read_text(encoding="utf-8")
         storage = src("storage.c").read_text(encoding="utf-8")
+        main = src("main.c").read_text(encoding="utf-8")
         storage_h = header("storage.h").read_text(encoding="utf-8")
-        self.assertIn("storage_save_all", cal.split("calibration_save_safe_record", 1)[1])
+        self.assertNotIn("calibration_save_safe_record", cal + header("calibration.h").read_text(encoding="utf-8"))
+        self.assertIn("storage_save_all", main)
         self.assertIn("storage_read_calibration", cal)
         self.assertIn("calibration_run_open_calibration", cal)
         self.assertIn("CAL_SCALE_MIN", cal)

@@ -1378,10 +1378,11 @@ void ui_update_low_power_seconds(uint8_t seconds)
 
 void ui_draw_startup_screen(void)
 {
-    /* lcd_init already cleared the display black while the backlight was off,
-     * so there is no redundant second full clear here.  The OpenLCR version
-     * sits directly under the FNIRSI icon; no stock version line is shown. */
-    reset_screen_cache();
+    /* Clear before drawing so the same screen can also be redrawn from Tools
+     * (Restore defaults) without leaving the previous menu behind.  The
+     * OpenLCR version sits directly under the FNIRSI icon; no stock version
+     * line is shown. */
+    clear_screen();
     lcr_lcd_draw_bitmap(19, 44, g_ui_logo_bits, 93, 18, 0x04dbU, BG_BLACK, true);
     title_centered(78U, OPENLCR_VERSION_STRING);
 }
@@ -1397,54 +1398,12 @@ void ui_draw_pc_mode_screen(void)
     title_centered(58U, STR_PC_MODE);
 }
 
-/* Open-socket calibration screens (steps 7..11).  Steps 10/11 distinguish a
- * failed calibration that fell back to defaults from one that kept the
- * previous valid calibration.  The old stock shorted-connector animation is
- * intentionally gone: those steps never contributed to the calibration
- * payload. */
-void ui_draw_calibration_screen(uint8_t step)
+/* First-boot calibration status under the boot-splash version line.  Keep
+ * the splash logo/version untouched and refresh only the status strip. */
+void ui_draw_calibration_status(const char *text)
 {
-    switch (step) {
-    case 7U: /* open-socket calibration prompt */
-        clear_screen();
-        title_centered(8U, STR_CAL_PAGE);
-        symbol_pad(32, 24, 46, 38, PAD_LEFT_RED, 37U, 26U, 0U);
-        symbol_pad(57, 24, 71, 38, PAD_RIGHT_AMB, 62U, 26U, 1U);
-        symbol_pad(82, 24, 96, 38, 0x04dbU, 87U, 26U, 2U);
-        title_centered(48U, STR_REMOVE_PARTS);
-        title_centered(70U, STR_KEEP_OPEN);
-        title_centered(100U, STR_MODE_SKIP);
-        break;
-    case 8U: /* calibration running */
-        clear_screen();
-        title_centered(8U, STR_CAL_PAGE);
-        symbol_pad(32, 24, 46, 38, PAD_LEFT_RED, 37U, 26U, 0U);
-        symbol_pad(57, 24, 71, 38, PAD_RIGHT_AMB, 62U, 26U, 1U);
-        symbol_pad(82, 24, 96, 38, 0x04dbU, 87U, 26U, 2U);
-        title_centered(52U, STR_CAL_RUNNING);
-        title_centered(68U, STR_KEEP_OPEN);
-        break;
-    case 9U: /* success */
-        clear_screen();
-        title_centered(8U, STR_CAL_PAGE);
-        title_centered(50U, STR_CALIBRATED);
-        title_centered(68U, STR_SAVED);
-        break;
-    case 10U: /* failed, defaults restored */
-        clear_screen();
-        title_centered(8U, STR_CAL_PAGE);
-        title_centered(50U, STR_CAL_FAILED);
-        title_centered(68U, STR_USING_DEFAULTS);
-        break;
-    case 11U: /* failed, previous valid calibration kept */
-        clear_screen();
-        title_centered(8U, STR_CAL_PAGE);
-        title_centered(50U, STR_CAL_FAILED);
-        title_centered(68U, STR_CAL_KEPT);
-        break;
-    default:
-        break;
-    }
+    lcr_lcd_fill_rect(0U, 92U, 128U, 36U, BG_BLACK);
+    title_centered(104U, text);
 }
 
 static void ir_line_append_u32(char *out, uint8_t *n, uint32_t value)

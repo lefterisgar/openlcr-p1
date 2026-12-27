@@ -31,6 +31,5 @@ uint8_t calibration_calibrate_timed_probe_path(uint8_t role_a, uint8_t role_b);
  * Restores defaults and returns false if any step produces an implausible
  * value.  Caller must verify all probes are open first. */
 bool calibration_run_open_calibration(uint8_t sample_count);
-bool calibration_save_safe_record(void);
 
 #endif /* OPENLCR_C_CALIBRATION_H */

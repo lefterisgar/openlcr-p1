@@ -526,14 +526,14 @@ write and no firmware-update path.
   `low_seconds` is the active low-battery countdown remainder (`0` when not
   counting down, and always `0` in PC mode because supervision is suppressed
   while connected). `flags`: bit 0 `cal_record_valid` (`g_cal_valid`), bit 1
-  `cal_timing_nonzero` (the standalone Calibration screen shows "Calibrated"
-  when any timing byte is nonzero), bit 2 low-battery countdown active (always
+  `cal_timing_nonzero` (any timing byte is nonzero), bit 2 low-battery
+  countdown active (always
   clear in PC mode), bit 3 physical IR switch high; bits 4..7 zero.
 - **Calibration read:** `CAL_GET` flags use bits 0/1 as above and returns the
   complete 16-byte `g_cal_payload` (zero bytes included; ADC scale is
   little-endian at bytes 12..13, timed paths at 6..8). Calibration write/run
-  is intentionally not exposed over the protocol; use the on-device
-  Calibration flow and its open-socket safety checks.
+  is intentionally not exposed over the protocol; calibration runs only on
+  first boot when the stored record is missing or invalid.
 - **Settings format (`settings[8]`):**
   - byte 0: `buzzer_on` (`0`/`1`);
   - byte 1: `auto_off` (`0`=30 s, `1`=60 s, `2`=120 s, `3`=300 s, `4`=off);

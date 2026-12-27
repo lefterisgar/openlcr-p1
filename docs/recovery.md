@@ -91,16 +91,15 @@ Every flash erases the final persistence page (`0x0800FE00–0x08010000`), which
 holds both calibration and settings. On first boot OpenLCR runs its
 open-socket calibration flow:
 
-1. Keep **all sockets empty** and press nothing for a few seconds. The screen
-   shows `Calibration page`, `Remove all parts`, `Keep sockets open`.
-2. The device checks for three consecutive open-socket readings, then runs the
-   open-socket calibration and shows `Calibrated` / `Saved` on success.
-3. If you want to defer calibration, short-press **ZENER/MODE** while the
-   prompt is showing (`MODE: Skip`). On a fresh device this saves safe default
-   calibration values so the prompt does not return on every boot.
-4. To recalibrate later, open **Tools -> Calibration** and press **TEST** to
-   recalculate. Recalibrating with a previously valid record keeps the old
-   calibration if the new measurement fails.
+1. Keep **all sockets empty** and press nothing for a few seconds. Below the
+   `OpenLCR vX.Y.Z` line on the boot splash, the status shows
+   `Keep sockets open`.
+2. The device waits for three consecutive open-socket readings, then shows
+   `Calibrating...` followed by `Done` on success or `Failed` (defaults saved)
+   on failure.
+3. There is no separate on-device recalibration command; reflash the firmware
+   to erase the persistence page and rerun calibration on first boot. A failed
+   boot calibration falls back to defaults.
 
 Calibration and settings are stored together in one 48-byte CRC-8 protected
 record on the final flash page. The stock record at `0x0800FFD0` is not read

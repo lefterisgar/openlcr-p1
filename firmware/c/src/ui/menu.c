@@ -1,10 +1,10 @@
-/* Tools overlay: Measurements submenu, settings, calibration, diagnostics,
- * restore defaults and about.  The four transient manual functions
- * (Continuity, Live R, DHT and Potentiometer) live in the Measurements
- * submenu; they have no On/Off state and are never stored in settings.
+/* Tools overlay: Measurements submenu, settings, diagnostics, restore
+ * defaults and about.  The four transient manual functions (Continuity,
+ * Live R, DHT and Potentiometer) live in the Measurements submenu; they have
+ * no On/Off state and are never stored in settings.
  *
- * Layout is a single vertical list with six visible rows per page (9 items ->
- * two pages: 6 + 3), plus the four-row Measurements submenu.  Moving within a
+ * Layout is a single vertical list with six visible rows per page (8 items ->
+ * two pages: 6 + 2), plus the four-row Measurements submenu.  Moving within a
  * page repaints only the two affected rows; a page change repaints only the list
  * rows and the page badge.  Tools <-> Measurements switches repaint only the
  * title/badge/rows, leaving the divider and shared footer untouched.  Full
@@ -44,7 +44,6 @@
 enum {
     ITEM_MEASUREMENTS = 0,
     ITEM_PC_MODE,
-    ITEM_CALIBRATION,
     ITEM_CONT_THRESH,
     ITEM_BUZZER,
     ITEM_AUTO_OFF,
@@ -57,7 +56,6 @@ enum {
 typedef enum {
     SCREEN_LIST = 0,
     SCREEN_MEASUREMENTS,
-    SCREEN_CALIBRATION,
     SCREEN_DIAGNOSTICS,
     SCREEN_CONFIRM_RESET,
     SCREEN_ABOUT
@@ -66,7 +64,6 @@ typedef enum {
 static const char *const kMenuItems[ITEM_COUNT] = {
     STR_MENU_MEASUREMENTS,
     STR_PC_MODE,
-    STR_MENU_CALIBRATION,
     STR_MANUAL_THRESH,
     STR_MENU_BUZZER,
     STR_MENU_AUTO_OFF,
@@ -312,16 +309,6 @@ static menu_result_t back_from_measurements(void)
     return MENU_RESULT_CONTINUE;
 }
 
-static void draw_calibration_detail(void)
-{
-    screen_begin();
-    draw_title_divider(STR_MENU_CALIBRATION);
-    bool calibrated = calibration_timing_nonzero();
-    text_centered(50U, calibrated ? STR_CALIBRATED : STR_USING_DEFAULTS,
-                  calibrated ? MENU_FG : MENU_DIM);
-    text_centered(114U, STR_CAL_HINT, MENU_FG);
-}
-
 /* Approximate 4-segment battery gauge drawn from the stock battery ADC
  * reading.  Thresholds are indicative (3.3 V low-battery floor; 3-step
  * bands up to 4.2 V), not a calibrated fuel gauge. */
@@ -508,10 +495,6 @@ static menu_result_t list_test_short(void)
         g_dirty = true;
         draw_row(g_selected, true);
         break;
-    case ITEM_CALIBRATION:
-        g_screen = SCREEN_CALIBRATION;
-        draw_calibration_detail();
-        break;
     case ITEM_DIAGNOSTICS:
         g_screen = SCREEN_DIAGNOSTICS;
         draw_diagnostics_detail();
@@ -595,16 +578,6 @@ menu_result_t menu_handle_event(uint8_t event)
             return MENU_RESULT_CONTINUE;
         }
         return back_to_list();
-    }
-    if (g_screen == SCREEN_CALIBRATION) {
-        if (event == INPUT_EVENT_TEST_SHORT) { /* OK = recalibrate */
-            menu_flush_settings();
-            return MENU_RESULT_RECALIBRATE;
-        }
-        if (event == INPUT_EVENT_MODE_SHORT) {
-            return back_to_list();
-        }
-        return MENU_RESULT_CONTINUE;
     }
     /* Diagnostics and about detail pages: OK or back returns. */
     if (event == INPUT_EVENT_TEST_SHORT || event == INPUT_EVENT_MODE_SHORT) {

@@ -93,8 +93,7 @@ rewritten and verified:
 - **Header** at `0x00`: magic `0x4F4C4350`, version `4`, payload length `32`.
 - **Calibration** at `0x0C`: 16-byte payload (ADC scale at `+12` and three
   timed-path bytes). Validation rejects implausible values; first-boot
-  failure falls back to defaults, while recalibration failure keeps the
-  previous valid calibration.
+  failure falls back to defaults.
 - **Settings** at `0x1C`: 8-byte payload `{buzzer_on, auto_off_code,
   continuity_code, 0, 0, 0, 0, 0}`. Manual functions are transient and not
   stored.
@@ -117,8 +116,8 @@ each reflash and calibration runs once on first boot.
   ZENER = continuous next while held; long TEST backs to the Tools list from
   Measurements or detail pages and exits to home from the Tools list. The
   Measurements submenu holds the transient manual functions (Continuity, Live
-  R, DHT, Potentiometer); settings and actions include Calibration,
-  Diagnostics and PC Mode. Short MODE/ZENER toggles the Info page only for
+  R, DHT, Potentiometer); settings and actions include Diagnostics, PC Mode,
+  Settings entries and About. Short MODE/ZENER toggles the Info page only for
   DHT and Potentiometer; Continuity/Live R ignore it. Short MODE/ZENER never
   enters Zener mode while a manual function is active. Selecting a
   manual-function entry while PC14 is high exits straight to IR rather than

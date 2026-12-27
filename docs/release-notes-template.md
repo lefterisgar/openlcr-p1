@@ -49,8 +49,7 @@ release workflow builds every asset, writes `SHA256SUMS`, and appends the
 
 - Inspect and dry-run the image before flashing.
 - Every flash erases calibration and settings.
-- On first boot, keep all three sockets empty for open-socket calibration, or
-  short-press ZENER/MODE to skip and save safe defaults.
+- On first boot, keep all three sockets empty for open-socket calibration.
 - The CH341 USB bridge is generic. Verify the exact port and confirm the tested
   device; see the [recovery guide](recovery.md).
 
