@@ -323,11 +323,13 @@ Non-ASCII/UTF-8 text is not supported.
   DHT Info labels and DHT `%`/`C` units stay static. Menu list and
   Measurements/Settings navigation repaint only the affected rows; Tools ↔
   Measurements/Settings repaints only the title/list rows, keeping the divider
-  and footer untouched; detail pages
-  clear because their layout and hint change. Non-Zener
-  identification/idle/measuring/unknown screens keep the shared warning
-  image, ZIF socket panel and divider line and repaint only the title row.
-  Full clears reset all caches.
+  and footer untouched. Detail/confirm pages clear the rows above and below
+  the divider (`y=18`) because their layout and hint change, but keep the
+  divider row untouched. Across normal screen transitions the shared divider
+  is drawn only when absent (after the splash, PC Mode or low-power screen).
+  Non-Zener identification/idle/measuring/unknown screens keep the shared
+  warning image, ZIF socket panel and divider line and repaint only the title
+  row. Full clears reset all caches and the divider state.
 
 ## Deferred / not yet implemented
 

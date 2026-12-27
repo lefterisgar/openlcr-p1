@@ -105,8 +105,7 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t b
 
 static void screen_begin(void)
 {
-    ui_invalidate_cache();
-    lcr_lcd_clear(MENU_BG);
+    ui_begin_screen();
 }
 
 /* Replace only the title row, keeping the divider and footer intact. */

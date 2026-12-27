@@ -217,7 +217,9 @@ OpenLCR handles this in clean C:
   `TEST:OK ZENER:Next` hint; holding MODE/ZENER
   scrolls continuously (short advances one, long TEST moves up one level; all
   levels fit on one screen). Tools ↔ submenus repaint only the title/list
-  rows, keeping the divider and footer intact. Selecting a manual-function
+  rows, keeping the divider and footer intact; detail and confirm screens
+  clear above/below the divider and also leave the divider row untouched.
+  Selecting a manual-function
   entry (Continuity, Live R, Potentiometer, DHT) while the
   PC14 switch is in IR position exits straight back to IR instead of briefly
   starting it first.

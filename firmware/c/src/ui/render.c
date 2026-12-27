@@ -26,6 +26,8 @@
 #define PAD_MID_BLUE  0x04dbU
 #define PANEL_CYAN    0xaf3fU
 
+static bool g_divider_drawn;
+
 static void text(uint8_t x, uint8_t y, const char *s)
 {
     lcr_lcd_draw_text12(x, y, s, FG_WHITE, BG_BLACK);
@@ -44,7 +46,10 @@ void ui_draw_text_centered(uint8_t y, const char *s, uint16_t fg)
 void ui_draw_header(const char *title)
 {
     title_centered(4U, title);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+    if (!g_divider_drawn) {
+        lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
+        g_divider_drawn = true;
+    }
 }
 
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
@@ -645,8 +650,8 @@ static void symbol_zener(void)
 }
 
 /* Screen cache: lets the identification/status screen redraw only its top
- * text rows when the backdrop is already on the panel.  Any full-screen
- * clear or an external screen (menu) calls ui_invalidate_cache(). */
+ * text rows when the backdrop is already on the panel.  Any screen clear
+ * resets these caches. */
 static uint8_t g_id_cache;
 static bool g_id_cache_valid;
 static uint32_t g_result_key;
@@ -683,15 +688,26 @@ static void reset_screen_cache(void)
     g_ir_history_valid = 0U;
 }
 
-void ui_invalidate_cache(void)
+/* Clear a normal screen while leaving the title divider row untouched.  If
+ * the divider is absent (after splash/PC Mode/low power), do a full clear;
+ * the next ui_draw_header() paints the divider once. */
+void ui_begin_screen(void)
 {
+    if (g_divider_drawn) {
+        lcr_lcd_fill_rect(0U, 0U, 128U, 18U, BG_BLACK);
+        lcr_lcd_fill_rect(0U, 19U, 128U, 109U, BG_BLACK);
+    } else {
+        lcr_lcd_clear(BG_BLACK);
+    }
     reset_screen_cache();
 }
 
-static void clear_screen(void)
+/* Full clear for the few screens that intentionally have no divider. */
+static void clear_screen_full(void)
 {
     lcr_lcd_clear(BG_BLACK);
     reset_screen_cache();
+    g_divider_drawn = false;
 }
 
 /* Result screens keep their title/diagram above the value rows.  When the
@@ -709,7 +725,7 @@ static bool result_begin_clear(uint32_t key, uint8_t value_y, uint8_t top_width)
         }
         return false;
     }
-    clear_screen();
+    ui_begin_screen();
     g_result_key = key;
     g_result_key_valid = true;
     return true;
@@ -1268,7 +1284,7 @@ static void draw_zener_value(void)
 
 void render_zener_result(void)
 {
-    clear_screen();
+    ui_begin_screen();
     ui_draw_header(STR_ZENER_DIODE);
     symbol_zener();
     text(6U, 87U, STR_VZ);
@@ -1331,7 +1347,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
     }
 
     if (zener_screen) {
-        clear_screen();
+        ui_begin_screen();
         ui_draw_header(STR_ZENER_DIODE);
         symbol_zener();
         if (measuring_zener) {
@@ -1348,7 +1364,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
         lcr_lcd_fill_rect(0U, 2U, 128U, 16U, BG_BLACK);
         title_centered(4U, title);
     } else {
-        clear_screen();
+        ui_begin_screen();
         draw_stock_backdrop();
         ui_draw_header(identification_title(status, detail));
     }
@@ -1358,7 +1374,7 @@ void render_identification_status(uint8_t status, uint8_t detail)
 
 void ui_draw_low_power_screen(uint8_t seconds)
 {
-    clear_screen();
+    clear_screen_full();
     lcr_lcd_draw_bitmap(53, 25, g_ui_battery_bits, 21, 36,
                         0xf800U, BG_BLACK, true);
     title_centered(68U, STR_LOW_POWER);
@@ -1382,7 +1398,7 @@ void ui_draw_startup_screen(void)
      * (Restore defaults) without leaving the previous menu behind.  The
      * OpenLCR version sits directly under the FNIRSI icon; no stock version
      * line is shown. */
-    clear_screen();
+    clear_screen_full();
     lcr_lcd_draw_bitmap(19, 44, g_ui_logo_bits, 93, 18, 0x04dbU, BG_BLACK, true);
     title_centered(78U, OPENLCR_VERSION_STRING);
 }
@@ -1390,7 +1406,7 @@ void ui_draw_startup_screen(void)
 /* Explicit PC-link mode: otherwise-empty screen with a framed label. */
 void ui_draw_pc_mode_screen(void)
 {
-    clear_screen();
+    clear_screen_full();
     lcr_lcd_draw_line(10, 44, 117, 44, DIAGRAM_GRAY);
     lcr_lcd_draw_line(10, 83, 117, 83, DIAGRAM_GRAY);
     lcr_lcd_draw_line(10, 44, 10, 83, DIAGRAM_GRAY);
@@ -1458,7 +1474,7 @@ void ui_draw_ir_info(const ir_info_t *info)
         layout = 0U;
     }
     if (g_ir_info_valid == 0U || g_ir_info_layout != layout) {
-        clear_screen();
+        ui_begin_screen();
         ui_draw_header(STR_IR_INFO_TITLE);
         title_centered(114U, STR_IR_NEXT_HINT);
         for (uint8_t i = 0U; i < 6U; ++i) {
@@ -1542,7 +1558,7 @@ void ui_draw_ir_history(const ir_history_t *history)
 {
     uint8_t nonempty = (history != 0 && history->count != 0U) ? 1U : 0U;
     if (g_ir_history_valid == 0U || g_ir_history_nonempty != nonempty) {
-        clear_screen();
+        ui_begin_screen();
         ui_draw_header(STR_IR_HISTORY);
         if (nonempty == 0U) {
             title_centered(54U, STR_IR_NO_FRAME);
@@ -1587,7 +1603,7 @@ void ui_draw_ir_history(const ir_history_t *history)
 void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
                                  uint8_t role_a, uint8_t role_b)
 {
-    clear_screen();
+    ui_begin_screen();
     ui_draw_header(mode == 0U ? STR_CONTINUITY : STR_TEST_LIVER);
     if (valid != 0U && role_a <= 2U && role_b <= 2U && role_a != role_b) {
         diagram_resistor(role_a, role_b);
@@ -1597,7 +1613,7 @@ void ui_draw_resistance_backdrop(uint8_t mode, uint8_t valid,
 void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
                           uint8_t end_a, uint8_t end_b)
 {
-    clear_screen();
+    ui_begin_screen();
     ui_draw_header(STR_POT_TITLE);
     /* Rounded resistor track with a dark core. */
     fill_rounded_rect(30U, 22U, 98U, 34U, 3U, DIAGRAM_GREEN);
@@ -1630,7 +1646,7 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
 
 void ui_draw_manual_info_backdrop(const char *title, const char *hint)
 {
-    clear_screen();
+    ui_begin_screen();
     ui_draw_header(title);
     title_centered(114U, hint);
 }
@@ -1642,7 +1658,7 @@ void ui_draw_manual_info_backdrop(const char *title, const char *hint)
 void ui_draw_dht_background(uint8_t type, uint8_t detected,
                             uint8_t vdd, uint8_t data, uint8_t gnd)
 {
-    clear_screen();
+    ui_begin_screen();
     const char *title = STR_TEST_DHT;
     uint16_t body = DIAGRAM_GRAY;
     if (type == DHT_TYPE_DHT11) {
@@ -1745,7 +1761,7 @@ void ui_draw_ir_result(const ir_decoded_t *decoded, bool full_reset)
              || decoded->protocol != g_ir_result_protocol
              || (uint8_t)(repeat ? 1U : 0U) != g_ir_result_repeat;
     if (full) {
-        clear_screen();
+        ui_begin_screen();
         ui_draw_header(ir_protocol_text(decoded->protocol));
         g_ir_result_protocol = decoded->protocol;
         g_ir_result_repeat = repeat ? 1U : 0U;

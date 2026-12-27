@@ -138,7 +138,9 @@ each reflash and calibration runs once on first boot.
   PC14 switch is not used to choose functions in PC Mode and is only reported
   by diagnostics.
 - Result, manual and menu screens use the shared centered title + divider
-  header. Result titles use
+  header. Normal-screen clears skip the divider row so it stays untouched
+  across transitions; only splash, PC Mode and low-power screens fully clear
+  and reset the divider state. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.
 

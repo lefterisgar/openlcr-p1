@@ -24,7 +24,7 @@ void measure_dispatch_render(void);
 /* Additional screens used by application main loop. */
 void render_identification_status(uint8_t status, uint8_t detail);
 void render_zener_result(void);
-void ui_invalidate_cache(void);
+void ui_begin_screen(void);
 void ui_draw_header(const char *title);
 void ui_draw_text_centered(uint8_t y, const char *s, uint16_t fg);
 void ui_draw_startup_screen(void);
