@@ -716,14 +716,15 @@ int main(void)
                 pc_mode_exit();
                 continue;
             }
+            if (pc_link_service() != 0U) {
+                pc_mode_exit();
+                continue;
+            }
             if (manual_mode_active()) {
                 manual_service(now);
             }
             if (g_pc_function == PC_FUNCTION_IR) {
                 pc_service_ir();
-            }
-            if (pc_link_service() != 0U) {
-                pc_mode_exit();
             }
             continue;
         }
