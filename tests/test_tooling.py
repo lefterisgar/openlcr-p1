@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
+from tools import builder
 from tools import flasher as u
 from tools import openlcr
 from tools import release_notes
@@ -324,6 +325,50 @@ class TransportTests(unittest.TestCase):
         finally:
             os.close(slave)
             os.close(master)
+
+
+class ToolchainDiscoveryTests(unittest.TestCase):
+    def test_prefers_versioned_llvm_23_tools(self):
+        with tempfile.TemporaryDirectory() as d:
+            bin_dir = Path(d)
+            clang = bin_dir / "clang-23"
+            lld = bin_dir / "ld.lld-23"
+            clang.write_bytes(b"")
+            lld.write_bytes(b"")
+
+            def fake_which(name):
+                if name == "clang-23":
+                    return str(clang)
+                if name == "ld.lld-23":
+                    return str(lld)
+                return None
+
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("OPENLCR_CLANG", "OPENLCR_LLD")}
+            with patch.dict(os.environ, env, clear=True), \
+                    patch("tools.builder.shutil.which", side_effect=fake_which):
+                found_clang, found_lld, _ = builder.find_toolchain()
+            self.assertEqual(found_clang, clang)
+            self.assertEqual(found_lld, lld)
+
+    def test_sibling_versioned_lld_fallback(self):
+        with tempfile.TemporaryDirectory() as d:
+            bin_dir = Path(d)
+            clang = bin_dir / "clang-23"
+            lld = bin_dir / "ld.lld-23"
+            clang.write_bytes(b"")
+            lld.write_bytes(b"")
+
+            def fake_which(name):
+                return str(clang) if name == "clang-23" else None
+
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("OPENLCR_CLANG", "OPENLCR_LLD")}
+            with patch.dict(os.environ, env, clear=True), \
+                    patch("tools.builder.shutil.which", side_effect=fake_which):
+                found_clang, found_lld, _ = builder.find_toolchain()
+            self.assertEqual(found_clang, clang)
+            self.assertEqual(found_lld, lld)
 
 
 if __name__ == "__main__":

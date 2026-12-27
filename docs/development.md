@@ -8,8 +8,9 @@ in the [Firmware developer guide](../firmware/README.md).
 
 - Linux or Windows host (see [Windows notes](../README.md#windows))
 - Python 3.11+
-- Clang and `ld.lld` for `thumbv6m-none-eabi` (install your distribution's
-  Clang/LLD packages, or use LLVM 16; `OPENLCR_CLANG` / `OPENLCR_LLD` override
+- Clang and `ld.lld` for `thumbv6m-none-eabi` (LLVM 23 is the CI baseline;
+  install `clang-23`/`lld-23` from apt.llvm.org on Ubuntu or your
+  distribution's Clang/LLD packages; `OPENLCR_CLANG` / `OPENLCR_LLD` override
   `PATH`)
 - `gcc` optional for the host C logic test
 - Tkinter for the flasher GUI (`python3-tk` on Debian/Ubuntu,
@@ -120,7 +121,7 @@ When cutting a new release:
    `tools/pc_mode_hw_test.py --port /dev/ttyUSB0` on a confirmed test unit and
    report the validation scope in the release notes. The release workflow
    builds the raw image with a pinned date derived from the annotated tag's
-   UTC timestamp using Ubuntu 24.04 `clang-16`/`lld-16` as the canonical
+   UTC timestamp using Ubuntu 24.04 `clang-23`/`lld-23` as the canonical
    release toolchain.
 3. Copy `docs/release-notes-template.md` to `docs/releases/vX.Y.Z.md`, fill it
    in and link it from `docs/README.md`. Start with `## Highlights` (no H1
@@ -176,7 +177,7 @@ became an independent application.
 
 ## Continuous integration and releases
 
-- `.github/workflows/ci.yml` runs the test suite on Linux with the LLVM 16
+- `.github/workflows/ci.yml` runs the test suite on Linux with the LLVM 23
   toolchain (including Tk GUI tests under Xvfb), a Windows tooling smoke job,
   and Linux/Windows PyInstaller builds of the flasher executable with its
   bundled-resource `--self-test` on pushes to `main`, pull requests and manual

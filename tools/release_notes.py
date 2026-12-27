@@ -53,7 +53,7 @@ def artifact_section(tag: str, rows, build_date: str | None = None) -> str:
     lines = [ARTIFACT_START, "## Included artifacts", ""]
     if build_date:
         lines.append(
-            f"Built from tag `{tag}` with the Ubuntu LLVM 16 toolchain "
+            f"Built from tag `{tag}` with the Ubuntu LLVM 23 toolchain "
             f"(build date: `{build_date}`)."
         )
         lines.append("")

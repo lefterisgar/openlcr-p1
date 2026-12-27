@@ -34,7 +34,7 @@ The internal modules are kept separate by responsibility:
   SetupAPI and Win32 serial calls. See
   [Windows notes](../README.md#windows).
 - Python 3.11+
-- Clang (LLVM 16 is the CI baseline; newer releases also build) and
+- Clang (LLVM 23 is the CI baseline; newer releases also build) and
   `ld.lld` targeting `thumbv6m-none-eabi` for `build` (install the LLVM/Clang
   package, or set `OPENLCR_CLANG` and `OPENLCR_LLD`); other commands do not
   need the compiler toolchain.

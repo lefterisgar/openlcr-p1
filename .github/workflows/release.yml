@@ -35,12 +35,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install LLVM 16 toolchain
+      - name: Install LLVM 23 toolchain
         run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb [signed-by=/etc/apt/trusted.gpg.d/apt.llvm.org.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
           sudo apt-get update
-          sudo apt-get install -y clang-16 lld-16 gcc xvfb xauth tk8.6
-          clang-16 --version
-          ld.lld-16 --version
+          sudo apt-get install -y clang-23 lld-23 gcc xvfb xauth tk8.6
+          clang-23 --version
+          ld.lld-23 --version
 
       - name: Validate release tag and source versions
         run: |
@@ -109,16 +111,16 @@ jobs:
 
       - name: Run automated checks
         env:
-          OPENLCR_CLANG: /usr/bin/clang-16
-          OPENLCR_LLD: /usr/bin/ld.lld-16
+          OPENLCR_CLANG: /usr/bin/clang-23
+          OPENLCR_LLD: /usr/bin/ld.lld-23
         run: |
           xvfb-run -a python3 -m unittest discover -s tests -v
           git diff --check
 
       - name: Build pinned release artifacts
         env:
-          OPENLCR_CLANG: /usr/bin/clang-16
-          OPENLCR_LLD: /usr/bin/ld.lld-16
+          OPENLCR_CLANG: /usr/bin/clang-23
+          OPENLCR_LLD: /usr/bin/ld.lld-23
         run: |
           set -euo pipefail
           python3 -B tools/openlcr.py build artifacts --build-date "$BUILD_DATE"

@@ -15,6 +15,7 @@ BASE = 0x08001800
 MSP_TOP = 0x200018C8
 APP_LIMIT = 0x0800FE00
 VECTOR_WORDS = 48
+TOOLCHAIN_MAJOR = 23
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 FIRMWARE_DIR = ROOT / "firmware"
@@ -22,6 +23,11 @@ C_DIR = FIRMWARE_DIR / "c"
 SRC_DIR = C_DIR / "src"
 INCLUDE_DIR = C_DIR / "include"
 LD_SCRIPT = C_DIR / "lcrp1.ld"
+
+
+def _which_tool(name: str):
+    """Prefer the versioned LLVM baseline, then the generic command."""
+    return shutil.which(f"{name}-{TOOLCHAIN_MAJOR}") or shutil.which(name)
 
 
 def find_toolchain():
@@ -35,7 +41,7 @@ def find_toolchain():
 
     clang = Path(env_clang) if env_clang else None
     if clang is None:
-        which = shutil.which("clang")
+        which = _which_tool("clang")
         if which:
             clang = Path(which)
     if clang is None and os.name == "nt":
@@ -46,13 +52,19 @@ def find_toolchain():
 
     lld = Path(env_lld) if env_lld else None
     if lld is None:
-        which = shutil.which("ld.lld")
+        which = _which_tool("ld.lld")
         if which:
             lld = Path(which)
     if lld is None and clang is not None:
-        sibling = clang.with_name("ld.lld" + clang.suffix)
-        if sibling.is_file():
-            lld = sibling
+        names = []
+        if clang.stem.startswith("clang-"):
+            names.append(f"ld.lld-{clang.stem.split('-', 1)[1]}{clang.suffix}")
+        names.append("ld.lld" + clang.suffix)
+        for name in names:
+            sibling = clang.with_name(name)
+            if sibling.is_file():
+                lld = sibling
+                break
 
     if clang is None or not clang.is_file():
         raise RuntimeError("Clang not found; set OPENLCR_CLANG or install Clang")
