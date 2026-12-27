@@ -212,8 +212,9 @@ OpenLCR handles this in clean C:
   including MODE continuous scrolling in the Tools, Measurements and Settings
   lists, so holding buttons in menus never expires auto-off.
 - **Menu consistency:** Tools, Measurements and Settings share one style:
-  left-aligned title + divider, row start/spacing (y=22, step 15),
-  selected-row inversion and `TEST:OK ZENER:Next` hint; holding MODE/ZENER
+  centered title + divider header (shared with result and manual screens),
+  row start/spacing (y=22, step 15), selected-row inversion and
+  `TEST:OK ZENER:Next` hint; holding MODE/ZENER
   scrolls continuously (short advances one, long TEST moves up one level; all
   levels fit on one screen). Tools ↔ submenus repaint only the title/list
   rows, keeping the divider and footer intact. Selecting a manual-function

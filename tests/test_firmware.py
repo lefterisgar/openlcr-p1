@@ -375,7 +375,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("draw_placeholder", menu)
         self.assertNotIn("STR_OPEN_HINT", menu)
         self.assertIn("STR_MENU_HINT", menu)
-        self.assertIn("text_at(4U, 4U, title, MENU_FG, MENU_BG);", menu)
+        self.assertNotIn("text_at(4U, 4U, title, MENU_FG, MENU_BG);", menu)
         self.assertIn("case ITEM_MEASUREMENTS:", menu)
         enum_block = menu.split("/* List order; must match kMenuItems[]. */", 1)[1].split("};", 1)[0]
         self.assertEqual(
@@ -429,6 +429,13 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("open_submenu(SCREEN_MEASUREMENTS, STR_MENU_MEASUREMENTS);", menu)
         self.assertIn("open_submenu(SCREEN_SETTINGS, STR_MENU_SETTINGS);", menu)
         self.assertIn("draw_title_only(STR_MENU_TITLE);\n    draw_list_rows();", menu)
+        self.assertIn("ui_draw_header(title);", menu)
+        self.assertIn("ui_draw_header(STR_MENU_DIAGNOSTICS);", menu)
+        self.assertIn("ui_draw_header(STR_MENU_ABOUT);", menu)
+        self.assertIn("ui_draw_header(STR_MENU_DEFAULTS);", menu)
+        self.assertIn("ui_draw_text_centered(4U, title, MENU_FG);", menu)
+        self.assertIn("ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);", menu)
+        self.assertNotIn("draw_title_divider", menu)
         self.assertNotIn("STR_MENU_EXTRAS", menu + menu_h)
         for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
@@ -583,7 +590,13 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("lcr_lcd_fill_rect(0U, 92U, 128U, 36U, BG_BLACK);", render)
         self.assertIn("title_centered(104U, text);", render)
         self.assertIn("g_measure.sample_count = 10U;", manual)
-        self.assertIn("ui_center_x_cells", menu)
+        self.assertIn("ui_center_x_cells(ui_text_cells(s))", render)
+        self.assertIn("void ui_draw_header(const char *title)", render)
+        self.assertIn("void ui_draw_header(const char *title)",
+                      header("measure_extra.h").read_text(encoding="utf-8"))
+        self.assertIn("void ui_draw_text_centered(uint8_t y, const char *s, uint16_t fg)",
+                      render)
+        self.assertNotIn("static void text_centered", menu + manual)
         self.assertIn("ui_text_append", manual + render + header("ui_text.h").read_text(encoding="utf-8"))
         self.assertIn("lcr_lcd_fill_rect(22U, 24U, 106U, 18U, BG_BLACK);", render)
         self.assertIn("lcr_lcd_fill_rect(22U, 74U, 106U, 18U, BG_BLACK);", render)

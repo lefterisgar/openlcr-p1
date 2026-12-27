@@ -192,11 +192,6 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg)
     lcr_lcd_draw_text12(x, y, s, fg, MANUAL_BG);
 }
 
-static void text_centered(uint8_t y, const char *s, uint16_t fg)
-{
-    text_at(ui_center_x_cells(ui_text_cells(s)), y, s, fg);
-}
-
 static bool mode_is_dht(uint8_t mode)
 {
     return mode == (uint8_t)MANUAL_MODE_DHT;
@@ -334,7 +329,7 @@ static void patch_centered_row(char *drawn, uint8_t cap, const char *value,
         return;
     }
     lcr_lcd_fill_rect(0U, y, 128U, 12U, MANUAL_BG);
-    text_centered(y, value, fg);
+    ui_draw_text_centered(y, value, fg);
     ui_text_copy(drawn, value, cap);
 }
 
@@ -832,10 +827,10 @@ static void resistance_screen_update(void)
         if (g_mode == (uint8_t)MANUAL_MODE_CONTINUITY) {
             char line[24];
             build_labeled(line, STR_MANUAL_THRESH, threshold_text());
-            text_centered(70U, line, MANUAL_DIM);
+            ui_draw_text_centered(70U, line, MANUAL_DIM);
         }
         text_at(5U, 86U, STR_VALUE, MANUAL_FG);
-        text_centered(114U, STR_MANUAL_HINT, MANUAL_FG);
+        ui_draw_text_centered(114U, STR_MANUAL_HINT, MANUAL_FG);
         g_res_bg_valid = 1U;
         g_res_drawn_mode = g_mode;
         g_res_drawn_valid = valid;
@@ -970,7 +965,7 @@ static void pot_screen_update(void)
     if (bg_changed) {
         ui_draw_pot_backdrop(mapped ? 1U : 0U, g_pot_wiper, g_pot_end_a, g_pot_end_b);
         draw_badge();
-        text_centered(114U, STR_HOLD_INFO_HINT, MANUAL_FG);
+        ui_draw_text_centered(114U, STR_HOLD_INFO_HINT, MANUAL_FG);
         g_pot_bg_valid = 1U;
         g_pot_drawn_mapped = mapped ? 1U : 0U;
         g_pot_drawn_wiper = g_pot_wiper;
@@ -1172,10 +1167,10 @@ static void dht_screen_update(void)
         g_dht_drawn_hum[0] = '\0';
         g_dht_drawn_temp[0] = '\0';
         if (state == 1U) {
-            text_centered(86U, STR_DHT_DETECTING, MANUAL_DIM);
+            ui_draw_text_centered(86U, STR_DHT_DETECTING, MANUAL_DIM);
         } else if (state == 2U) {
             const char *err = (g_dht_status == 2U) ? STR_DHT_CHECKSUM : STR_DHT_NO_RESP;
-            text_centered(86U, err, MANUAL_FG);
+            ui_draw_text_centered(86U, err, MANUAL_FG);
         } else {
             text_at(4U, 80U, STR_DHT_HUMIDITY, MANUAL_DIM);
             text_at(4U, 95U, STR_DHT_TEMP, MANUAL_DIM);
@@ -1187,8 +1182,9 @@ static void dht_screen_update(void)
     uint8_t recheck_code = (uint8_t)(recheck ? 1U : 0U);
     if (g_dht_drawn_recheck != recheck_code) {
         lcr_lcd_fill_rect(0U, 112U, 128U, 15U, MANUAL_BG);
-        text_centered(114U, recheck ? STR_DHT_RECHECK_HINT : STR_HOLD_INFO_HINT,
-                      MANUAL_FG);
+        ui_draw_text_centered(114U,
+                              recheck ? STR_DHT_RECHECK_HINT : STR_HOLD_INFO_HINT,
+                              MANUAL_FG);
         g_dht_drawn_recheck = recheck_code;
     }
     if (state != 3U) {

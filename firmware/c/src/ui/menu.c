@@ -103,28 +103,17 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t b
     lcr_lcd_draw_text12(x, y, s, fg, bg);
 }
 
-static void text_centered(uint8_t y, const char *s, uint16_t fg)
-{
-    text_at(ui_center_x_cells(ui_text_cells(s)), y, s, fg, MENU_BG);
-}
-
 static void screen_begin(void)
 {
     ui_invalidate_cache();
     lcr_lcd_clear(MENU_BG);
 }
 
-static void draw_title_divider(const char *title)
-{
-    text_at(4U, 4U, title, MENU_FG, MENU_BG);
-    lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
-}
-
 /* Replace only the title row, keeping the divider and footer intact. */
 static void draw_title_only(const char *title)
 {
     lcr_lcd_fill_rect(0U, 2U, 128U, 16U, MENU_BG);
-    text_at(4U, 4U, title, MENU_FG, MENU_BG);
+    ui_draw_text_centered(4U, title, MENU_FG);
 }
 
 static void draw_label_value(uint8_t y, const char *label, uint32_t value)
@@ -203,8 +192,8 @@ static void draw_list_rows(void)
 static void draw_list_chrome(const char *title)
 {
     screen_begin();
-    draw_title_divider(title);
-    text_centered(114U, STR_MENU_HINT, MENU_FG);
+    ui_draw_header(title);
+    ui_draw_text_centered(114U, STR_MENU_HINT, MENU_FG);
 }
 
 static void draw_list_full(void)
@@ -322,7 +311,7 @@ static void draw_battery_icon(uint8_t x, uint8_t y, uint32_t mv)
 static void draw_diagnostics_detail(void)
 {
     screen_begin();
-    draw_title_divider(STR_MENU_DIAGNOSTICS);
+    ui_draw_header(STR_MENU_DIAGNOSTICS);
 
     uint16_t scaled = adc_average_scaled(LCR_ADC_CH_BATTERY, 12U, 10U);
     uint32_t battery_mv = (uint32_t)scaled * 2UL;
@@ -339,15 +328,15 @@ static void draw_diagnostics_detail(void)
     draw_label_value(66U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
     draw_label_value(80U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
     draw_label_value(94U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
-    text_centered(114U, STR_DETAIL_HINT, MENU_FG);
+    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
 static void draw_confirm_reset(void)
 {
     screen_begin();
-    draw_title_divider(STR_MENU_DEFAULTS);
-    text_centered(50U, STR_CONFIRM_RESET, MENU_FG);
-    text_centered(114U, STR_HINT_NO_YES, MENU_FG);
+    ui_draw_header(STR_MENU_DEFAULTS);
+    ui_draw_text_centered(50U, STR_CONFIRM_RESET, MENU_FG);
+    ui_draw_text_centered(114U, STR_HINT_NO_YES, MENU_FG);
 }
 
 /* Convert the compiler __DATE__ format ("Mmm dd yyyy") to ISO "yyyy-mm-dd".
@@ -399,19 +388,19 @@ static void draw_built_line(uint8_t y)
     ui_text_append(line, &n, STR_ABOUT_BUILT, 21U);
     ui_text_append(line, &n, " ", 21U);
     ui_text_append(line, &n, iso, 21U);
-    text_centered(y, line, MENU_DIM);
+    ui_draw_text_centered(y, line, MENU_DIM);
 }
 
 static void draw_about(void)
 {
     screen_begin();
-    draw_title_divider(STR_MENU_ABOUT);
-    text_centered(32U, OPENLCR_VERSION_STRING, MENU_FG);
+    ui_draw_header(STR_MENU_ABOUT);
+    ui_draw_text_centered(32U, OPENLCR_VERSION_STRING, MENU_FG);
     draw_built_line(46U);
-    text_centered(62U, STR_ABOUT_CREATED_BY, MENU_DIM);
-    text_centered(74U, STR_ABOUT_AUTHOR, MENU_FG);
-    text_centered(86U, STR_ABOUT_GITHUB, MENU_ACCENT);
-    text_centered(114U, STR_DETAIL_HINT, MENU_FG);
+    ui_draw_text_centered(62U, STR_ABOUT_CREATED_BY, MENU_DIM);
+    ui_draw_text_centered(74U, STR_ABOUT_AUTHOR, MENU_FG);
+    ui_draw_text_centered(86U, STR_ABOUT_GITHUB, MENU_ACCENT);
+    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
 static void open_list(uint8_t selected)

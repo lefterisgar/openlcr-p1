@@ -33,10 +33,15 @@ static void text(uint8_t x, uint8_t y, const char *s)
 
 static void title_centered(uint8_t y, const char *s)
 {
-    text(ui_center_x_cells(ui_text_cells(s)), y, s);
+    ui_draw_text_centered(y, s, FG_WHITE);
 }
 
-static void header_text(const char *title)
+void ui_draw_text_centered(uint8_t y, const char *s, uint16_t fg)
+{
+    lcr_lcd_draw_text12(ui_center_x_cells(ui_text_cells(s)), y, s, fg, BG_BLACK);
+}
+
+void ui_draw_header(const char *title)
 {
     title_centered(4U, title);
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, DIAGRAM_GRAY);
@@ -44,7 +49,7 @@ static void header_text(const char *title)
 
 static void screen_header(const char *title)
 {
-    header_text(title);
+    ui_draw_header(title);
 }
 
 static void stock_glyph_color(uint8_t x, uint8_t y, char c,
@@ -1635,7 +1640,7 @@ void ui_draw_pot_backdrop(uint8_t mapped, uint8_t wiper,
 void ui_draw_manual_info_backdrop(const char *title, const char *hint)
 {
     clear_screen();
-    header_text(title);
+    ui_draw_header(title);
     title_centered(114U, hint);
 }
 

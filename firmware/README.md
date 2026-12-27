@@ -136,7 +136,9 @@ change translatable text only in `ui_strings.h`.
 
 Text measurement/formatting lives in `c/src/ui/ui_text.c` (`ui_text_cells()`,
 `ui_center_x_cells()`, `ui_format_u32()`, `ui_text_same()`, `ui_text_copy()`,
-`ui_text_append()`). The bitmap font is a compact 76-glyph subset: 75
+`ui_text_append()`). Shared centered text and the centered title + divider
+header live in `c/src/ui/render.c` (`ui_draw_text_centered()`,
+`ui_draw_header()`) and are reused by menu and manual screens. The bitmap font is a compact 76-glyph subset: 75
 printable ASCII glyphs plus the internal single-byte Ω resistance-unit glyph
 (`UI_FONT_OMEGA`), with a 95-byte ASCII index map (`g_ui_font_index`); extend
 the glyph table and mapping if a new English character is ever needed.
@@ -166,10 +168,11 @@ Non-ASCII/UTF-8 text is not supported.
   resets IR info/history memory and the cached last waveform (TEST is not a
   calibration trigger). Long MODE in idle or during a manual function opens
   Tools. Tools, Measurements and Settings use one menu style: the same
-  left-aligned title + divider header, row start/spacing (y=22, step 15),
-  selected-row inversion and bottom `TEST:OK ZENER:Next` hint. Every menu
-  level fits on one screen; long ZENER/held ZENER scrolls continuously in the
-  top list and both submenus (release/MODE_REL stops).
+  centered title + divider header (shared with result and manual screens),
+  row start/spacing (y=22, step 15), selected-row inversion and bottom
+  `TEST:OK ZENER:Next` hint. Every menu level fits on one screen; long
+  ZENER/held ZENER scrolls continuously in the top list and both submenus
+  (release/MODE_REL stops).
   TEST short = OK/edit/open, ZENER short = next; long TEST goes up one level
   (Measurements/Settings and detail pages return to Tools, Confirm reset
   returns to Settings), while on the Tools list it leaves to home. Detail
