@@ -176,7 +176,9 @@ Non-ASCII/UTF-8 text is not supported.
   TEST short = OK/edit/open, ZENER short = next; long TEST goes up one level
   (Measurements/Settings and detail pages return to Tools, Confirm reset
   returns to Settings), while on the Tools list it leaves to home. Detail and
-  confirm screens use the shared `TEST:OK ZENER:Back` hint. Flipping
+  confirm screens use the shared `TEST:OK ZENER:Back` hint; switching between
+  `Next` and `Back` patches only the 4-cell suffix, keeping the shared
+  `TEST:OK ZENER:` prefix untouched. Flipping
   the PC14 switch while Tools is open saves and exits directly into that mode;
   selecting a manual function while PC14 is already high also exits straight
   to IR instead of briefly starting it. While a manual function is active,
@@ -323,9 +325,10 @@ Non-ASCII/UTF-8 text is not supported.
   DHT Info labels and DHT `%`/`C` units stay static. Menu list and
   Measurements/Settings navigation repaint only the affected rows; Tools ↔
   Measurements/Settings repaints only the title/list rows, keeping the divider
-  and footer untouched. Detail/confirm pages clear the rows above and below
-  the divider (`y=18`) because their layout and hint change, but keep the
-  divider row untouched. Across normal screen transitions the shared divider
+  and footer untouched. Detail/confirm pages clear only title/body rows,
+  keep the divider (`y=18`) untouched, and patch only the 4-cell `Next`/`Back`
+  footer suffix; the full hint is drawn only on menu entry. Across normal
+  screen transitions the shared divider
   is drawn only when absent (after the splash, PC Mode or low-power screen).
   Non-Zener identification/idle/measuring/unknown screens keep the shared
   warning image, ZIF socket panel and divider line and repaint only the title

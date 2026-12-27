@@ -6,9 +6,10 @@
  *
  * Layout is one six-row Tools list plus the four-row Measurements and
  * Settings submenus. Moving within the list or a submenu repaints only the
- * two affected rows. Tools <-> submenu switches repaint only the title/rows,
- * leaving the divider and shared footer untouched. Full redraws are used only
- * for detail pages.
+ * two affected rows. Tools <-> submenu and detail/confirm transitions repaint
+ * only the title/body, leaving the divider untouched and patching just the
+ * Next/Back footer suffix when it changes. A full clear is used only when
+ * entering the menu.
  *
  * Editing settings updates the RAM copy immediately; flash is written once on
  * exit (or before a power-off path) through storage_save_all(), which also
@@ -38,6 +39,11 @@
 #define MENU_ROW_Y0       22U
 #define MENU_ROW_STEP     15U
 #define MENU_REPEAT_TICKS 18U /* ~90 ms while ZENER is held in the list */
+#define HINT_PREFIX_CELLS 14U /* "TEST:OK ZENER:" shared by both hints */
+#define HINT_SUFFIX_X     94U /* centered 18-cell hint starts at x=10 */
+_Static_assert(sizeof(STR_MENU_HINT) == 19U
+               && sizeof(STR_DETAIL_HINT) == 19U,
+               "menu hint layout must remain 14-cell prefix + 4-cell suffix");
 
 /* List order; must match kMenuItems[]. */
 enum {
@@ -97,6 +103,7 @@ static menu_screen_t g_screen;
 static bool g_dirty;
 static bool g_nav_repeat;
 static uint8_t g_nav_repeat_ticks;
+static uint8_t g_hint_state; /* 0 = absent, 1 = Next, 2 = Back */
 
 static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t bg)
 {
@@ -106,6 +113,26 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg, uint16_t b
 static void screen_begin(void)
 {
     ui_begin_screen();
+    g_hint_state = 0U;
+}
+
+/* Shared hints have the 14-cell prefix "TEST:OK ZENER:" and a 4-cell suffix.
+ * Patch only the suffix unless the footer was cleared by screen_begin(). */
+static void draw_hint(bool back)
+{
+    uint8_t state = back ? 2U : 1U;
+    if (g_hint_state == state) {
+        return;
+    }
+    const char *hint = back ? STR_DETAIL_HINT : STR_MENU_HINT;
+    if (g_hint_state == 0U) {
+        ui_draw_text_centered(114U, hint, MENU_FG);
+    } else {
+        /* Text rendering paints both glyph foreground and background, so the
+         * 4-cell suffix is fully replaced without a separate clear. */
+        text_at(HINT_SUFFIX_X, 114U, hint + HINT_PREFIX_CELLS, MENU_FG, MENU_BG);
+    }
+    g_hint_state = state;
 }
 
 /* Replace only the title row, keeping the divider and footer intact. */
@@ -113,6 +140,17 @@ static void draw_title_only(const char *title)
 {
     lcr_lcd_fill_rect(0U, 2U, 128U, 16U, MENU_BG);
     ui_draw_text_centered(4U, title, MENU_FG);
+}
+
+static void clear_body(void)
+{
+    lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
+}
+
+static void draw_page(const char *title)
+{
+    draw_title_only(title);
+    clear_body();
 }
 
 static void draw_label_value(uint8_t y, const char *label, uint32_t value)
@@ -182,7 +220,7 @@ static void draw_row(uint8_t item, bool selected, bool bg_cleared)
  * needed. */
 static void draw_list_rows(void)
 {
-    lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
+    clear_body();
     for (uint8_t item = 0U; item < MENU_ITEM_COUNT; ++item) {
         draw_row(item, item == g_selected, true);
     }
@@ -192,7 +230,7 @@ static void draw_list_chrome(const char *title)
 {
     screen_begin();
     ui_draw_header(title);
-    ui_draw_text_centered(114U, STR_MENU_HINT, MENU_FG);
+    draw_hint(false);
 }
 
 static void draw_list_full(void)
@@ -228,7 +266,7 @@ static void draw_sub_row(uint8_t slot, bool bg_cleared)
 
 static void draw_sub_rows(void)
 {
-    lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
+    clear_body();
     uint8_t count = submenu_count();
     for (uint8_t slot = 0U; slot < count; ++slot) {
         draw_sub_row(slot, true);
@@ -275,8 +313,9 @@ static menu_result_t back_to_settings(void)
 {
     g_screen = SCREEN_SETTINGS;
     g_nav_repeat = false;
-    draw_list_chrome(STR_MENU_SETTINGS);
+    draw_title_only(STR_MENU_SETTINGS);
     draw_sub_rows();
+    draw_hint(false);
     return MENU_RESULT_CONTINUE;
 }
 
@@ -309,8 +348,7 @@ static void draw_battery_icon(uint8_t x, uint8_t y, uint32_t mv)
 
 static void draw_diagnostics_detail(void)
 {
-    screen_begin();
-    ui_draw_header(STR_MENU_DIAGNOSTICS);
+    draw_page(STR_MENU_DIAGNOSTICS);
 
     uint16_t scaled = adc_average_scaled(LCR_ADC_CH_BATTERY, 12U, 10U);
     uint32_t battery_mv = (uint32_t)scaled * 2UL;
@@ -327,15 +365,14 @@ static void draw_diagnostics_detail(void)
     draw_label_value(66U, STR_DIAG_T21, (uint32_t)g_cal_payload[8]);
     draw_label_value(80U, STR_DIAG_T20, (uint32_t)g_cal_payload[7]);
     draw_label_value(94U, STR_DIAG_T10, (uint32_t)g_cal_payload[6]);
-    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
+    draw_hint(true);
 }
 
 static void draw_confirm_reset(void)
 {
-    screen_begin();
-    ui_draw_header(STR_MENU_DEFAULTS);
+    draw_page(STR_MENU_DEFAULTS);
     ui_draw_text_centered(50U, STR_CONFIRM_RESET, MENU_FG);
-    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
+    draw_hint(true);
 }
 
 /* Convert the compiler __DATE__ format ("Mmm dd yyyy") to ISO "yyyy-mm-dd".
@@ -392,14 +429,13 @@ static void draw_built_line(uint8_t y)
 
 static void draw_about(void)
 {
-    screen_begin();
-    ui_draw_header(STR_MENU_ABOUT);
+    draw_page(STR_MENU_ABOUT);
     ui_draw_text_centered(32U, OPENLCR_VERSION_STRING, MENU_FG);
     draw_built_line(46U);
     ui_draw_text_centered(62U, STR_ABOUT_CREATED_BY, MENU_DIM);
     ui_draw_text_centered(74U, STR_ABOUT_AUTHOR, MENU_FG);
     ui_draw_text_centered(86U, STR_ABOUT_GITHUB, MENU_ACCENT);
-    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
+    draw_hint(true);
 }
 
 static void open_list(uint8_t selected)
@@ -521,7 +557,9 @@ static menu_result_t back_to_list(void)
 {
     g_screen = SCREEN_LIST;
     g_nav_repeat = false;
-    draw_list_full();
+    draw_title_only(STR_MENU_TITLE);
+    draw_list_rows();
+    draw_hint(false);
     return MENU_RESULT_CONTINUE;
 }
 
