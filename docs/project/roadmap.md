@@ -7,7 +7,7 @@
   Potentiometer/DHT modes, multi-protocol IR decoding, Tools menu, runtime
   Buzzer/Auto-off/continuity threshold settings and internal low-battery
   supervision (external battery voltage reading is not supported).
-- **Persistence:** calibration and settings share one CRC-32-protected record
+- **Persistence:** calibration and settings share one CRC-8-protected record
   on the final flash page `0x0800FE00–0x08010000`; the application window is
   `0x08001800–0x0800FE00`. Every reflash erases the persistence page, so first
   boot runs open-socket calibration.

@@ -102,7 +102,7 @@ open-socket calibration flow:
    recalculate. Recalibrating with a previously valid record keeps the old
    calibration if the new measurement fails.
 
-Calibration and settings are stored together in one 48-byte CRC-32 protected
+Calibration and settings are stored together in one 48-byte CRC-8 protected
 record on the final flash page. The stock record at `0x0800FFD0` is not read
 by OpenLCR; stock shows its own calibration prompt after a whole-image update
 because the final page is erased.

@@ -7,6 +7,7 @@
 #include "adc.h"
 #include "calibration.h"
 #include "config.h"
+#include "crc.h"
 #include "inputs.h"
 #include "ir.h"
 #include "manual.h"
@@ -159,7 +160,7 @@ static uint8_t response_payload(uint8_t expect_cmd)
     uint8_t plen = tx_buf[2];
     check(tx_len == (size_t)(6U + plen), "response length matches header");
     check(tx_buf[4] == (uint8_t)(0x80U | expect_cmd), "response command echoed");
-    check(pc_crc8(&tx_buf[2], (uint8_t)(3U + plen)) == tx_buf[5U + plen],
+    check(crc8_bytes(&tx_buf[2], (uint8_t)(3U + plen)) == tx_buf[5U + plen],
           "response CRC valid");
     return plen;
 }

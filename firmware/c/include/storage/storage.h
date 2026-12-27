@@ -1,7 +1,7 @@
 /* Flash persistence for calibration and user settings.
  *
  * The application occupies 0x08001800-0x0800FE00. The final 512-byte page
- * at 0x0800FE00-0x08010000 holds one CRC-32 protected record containing the
+ * at 0x0800FE00-0x08010000 holds one CRC-8 protected record containing the
  * 16-byte calibration payload and the 8-byte settings payload; the rest of
  * the page remains erased (0xFF).
  */
@@ -24,7 +24,7 @@ bool storage_read_calibration(uint8_t payload[16]);
 bool storage_load_settings(void);
 
 /* Erase the persistence page and write the current calibration payload and
- * settings as one CRC-32 protected record, then verify the programmed words.
+ * settings as one CRC-8 protected record, then verify the programmed words.
  * Requires a valid calibration payload in RAM. */
 bool storage_save_all(void);
 

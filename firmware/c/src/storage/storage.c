@@ -1,18 +1,19 @@
 /* Flash persistence for calibration and settings on the final flash page.
  *
  * The application occupies 0x08001800-0x0800FE00 and the last 512-byte page
- * at 0x0800FE00-0x08010000 holds one CRC-32 protected record. The USB update
+ * at 0x0800FE00-0x08010000 holds one CRC-8 protected record. The USB update
  * carrier leaves that page erased (0xFF), so a freshly flashed image starts
  * uncalibrated and asks once for open-socket calibration.
  *
  * Record layout at 0x0800FE00 (48 bytes, rest of page left 0xFF):
  *   0x00 u32 magic
- *   0x04 u32 version (3)
+ *   0x04 u32 version (4)
  *   0x08 u32 payload length (32)
  *   0x0C 16-byte calibration payload
  *   0x1C 8-byte settings payload
  *   0x24 8 reserved zero bytes
- *   0x2C u32 CRC-32 over bytes 0x00..0x2B
+ *   0x2C u8  CRC-8/ATM over bytes 0x00..0x2B
+ *   0x2D 3 reserved zero bytes
  *
  * Settings payload at 0x1C:
  *   buzzer_on, auto_off_code, continuity_code, 0, 0, 0, 0, 0
@@ -21,6 +22,7 @@
 
 #include "calibration.h"
 #include "config.h"
+#include "crc.h"
 #include "regs.h"
 #include "settings.h"
 
@@ -42,7 +44,7 @@
 #define PERSIST_PAGE_ADDR STORAGE_PAGE_ADDR
 #define PERSIST_PAGE_END  0x08010000UL
 #define RECORD_MAGIC STORAGE_RECORD_MAGIC
-#define RECORD_VERSION 3UL
+#define RECORD_VERSION 4UL
 #define RECORD_PAYLOAD_LEN 32UL
 #define RECORD_SIZE 48UL
 #define RECORD_CRC_OFFSET 44UL
@@ -56,19 +58,6 @@ _Static_assert(PERSIST_PAGE_ADDR >= APP_BASE, "persistence page must follow the 
 _Static_assert(PERSIST_PAGE_ADDR + 0x200UL <= PERSIST_PAGE_END,
                "persistence page must fit in flash");
 _Static_assert(RECORD_SIZE <= 0x200UL, "persistence record must fit in one flash page");
-
-static uint32_t crc32_bytes(const uint8_t *data, uint32_t length)
-{
-    uint32_t crc = 0xffffffffUL;
-    for (uint32_t i = 0U; i < length; ++i) {
-        crc ^= (uint32_t)data[i];
-        for (uint8_t bit = 0U; bit < 8U; ++bit) {
-            uint32_t mask = (uint32_t)(-(int32_t)(crc & 1UL));
-            crc = (crc >> 1) ^ (0xedb88320UL & mask);
-        }
-    }
-    return ~crc;
-}
 
 static void put_word(uint8_t *out, uint32_t offset, uint32_t word)
 {
@@ -169,8 +158,14 @@ static bool load_record_bytes(uint8_t out[RECORD_SIZE])
         || load_word(raw, 8UL) != RECORD_PAYLOAD_LEN) {
         return false;
     }
-    return crc32_bytes(out, RECORD_CRC_OFFSET)
-           == load_word(raw, RECORD_CRC_OFFSET);
+    if (out[RECORD_CRC_OFFSET]
+            != crc8_bytes(out, (uint8_t)RECORD_CRC_OFFSET)
+        || out[RECORD_CRC_OFFSET + 1U] != 0U
+        || out[RECORD_CRC_OFFSET + 2U] != 0U
+        || out[RECORD_CRC_OFFSET + 3U] != 0U) {
+        return false;
+    }
+    return true;
 }
 
 bool storage_read_calibration(uint8_t payload[16])
@@ -218,7 +213,7 @@ bool storage_save_all(void)
     for (uint32_t i = 0U; i < SETTINGS_PAYLOAD_SIZE; ++i) {
         raw[SETTINGS_PAYLOAD_OFFSET + i] = settings_payload[i];
     }
-    put_word(raw, RECORD_CRC_OFFSET, crc32_bytes(raw, RECORD_CRC_OFFSET));
+    raw[RECORD_CRC_OFFSET] = crc8_bytes(raw, (uint8_t)RECORD_CRC_OFFSET);
 
     uint32_t words[RECORD_WORDS];
     for (uint32_t w = 0U; w < RECORD_WORDS; ++w) {

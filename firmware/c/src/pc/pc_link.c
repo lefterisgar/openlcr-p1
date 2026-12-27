@@ -9,6 +9,7 @@
 #include "adc.h"
 #include "board.h"
 #include "calibration.h"
+#include "crc.h"
 #include "inputs.h"
 #include "ir.h"
 #include "manual.h"
@@ -416,7 +417,7 @@ uint8_t pc_link_service(void)
             rlen = handle_request(cmd, payload, &g_tx[5]);
         }
         g_tx[2] = rlen;
-        g_tx[5U + rlen] = pc_crc8(&g_tx[2], (uint8_t)(3U + rlen));
+        g_tx[5U + rlen] = crc8_bytes(&g_tx[2], (uint8_t)(3U + rlen));
         uint8_t n = (uint8_t)(6U + rlen);
         for (uint8_t j = 0U; j < n; ++j) {
             lcr_uart_putc((char)g_tx[j]);

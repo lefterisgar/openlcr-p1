@@ -159,7 +159,7 @@ calls `startup_calibration_path` (`0x08003E60`):
   previously valid payload on skip/failure. The stock short-connector wizard
   is intentionally replaced because only the open-probe measurements enter
   the persisted payload.
-- **Persistence:** the firmware writes one 48-byte CRC-32 protected record
+- **Persistence:** the firmware writes one 48-byte CRC-8 protected record
   (calibration and settings) to the final page `0x0800FE00–0x08010000` using
   stock-equivalent flash unlock/erase/program/status checks, guarded by static
   assertions and the build-size limit. The rest of the page stays erased. The
@@ -362,7 +362,7 @@ three open-probe timed paths enter the payload. The wizard shows socket pads
 bracketing, validates ADC scale (`3000..7000`) and timing bytes (`0` for
 defaults or `1..200`), and falls back to defaults (`scale 4940`, zero timing)
 on failure. Standard builds persist calibration and settings together in one
-CRC-32 protected record on the final page `0x0800FE00–0x08010000`.
+CRC-8 protected record on the final page `0x0800FE00–0x08010000`.
 
 Raw ADC helpers expose stock conversion start/wait/data reads with bounded
 timeouts. `acquire_esr`/`acquire_voltage_loss` and `zener_sample_and_scale`

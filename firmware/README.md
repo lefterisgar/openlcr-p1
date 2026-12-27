@@ -65,14 +65,15 @@ drivers stay at `-Os` while UI/logic and the SysTick-delayed LCD use `-Oz`.
 ## Safety boundaries and persistent storage
 
 - **Persistence:** calibration and settings live on the final 512-byte flash
-  page `0x0800FE00–0x08010000`. One 48-byte CRC-32 protected record starts at
+  page `0x0800FE00–0x08010000`. One 48-byte CRC-8 protected record starts at
   `0x0800FE00`; the rest of the page stays erased (`0xFF`). The stock record at
   `0x0800FFD0` is not read.
-- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `3`, payload
+- **Record layout:** at offset `0x00` magic `0x4F4C4350`, version `4`, payload
   length `32`; at `0x0C` the 16-byte calibration payload (ADC scale at `+12`
   and timed-path bytes); at `0x1C` the 8-byte settings payload `{buzzer_on,
   auto_off_code, continuity_code, 0, 0, 0, 0, 0}`; at `0x24` eight reserved
-  zero bytes; at `0x2C` CRC-32 over the first 44 bytes. The page erases as a
+  zero bytes; at `0x2C` CRC-8 over the first 44 bytes and bytes `0x2D..0x2F`
+  zero. The page erases as a
   unit, so settings and calibration are always rewritten together and verified.
 - **Settings compatibility:** the payload is fixed at 8 bytes. Manual functions
   are transient and never stored as settings.
@@ -268,7 +269,7 @@ Non-ASCII/UTF-8 text is not supported.
   directly from Measurements, not toggled On/Off. Calibration shows
   `Calibrated` or `Using defaults` status plus the recalculate action;
   Diagnostics shows the battery and numeric calibration values (Scale, T21,
-  T20, T10). Settings save to the persistence page with CRC-32.
+  T20, T10). Settings save to the persistence page with CRC-8.
 - **PC Mode:** Tools -> PC Mode draws the framed `PC Mode` screen, releases
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the

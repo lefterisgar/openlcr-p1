@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "dht_decode.h"
+#include "crc.h"
 #include "ir_decode.h"
 #include "math.h"
 #include "nec_decode.h"
@@ -415,7 +416,7 @@ int main(void)
     /* PC-link frame codec: CRC-8/ATM check vector, example frames, parser. */
     {
         const uint8_t vector[9] = {'1','2','3','4','5','6','7','8','9'};
-        check(pc_crc8(vector, 9U) == 0xF4U, "PC CRC check vector");
+        check(crc8_bytes(vector, 9U) == 0xF4U, "PC CRC check vector");
         uint8_t frame[PC_MAX_FRAME];
         uint8_t n = pc_frame_encode(frame, 0U, 0x00U, NULL, 0U);
         check(n == 6U && frame[0] == 0xA5U && frame[1] == 0x5AU

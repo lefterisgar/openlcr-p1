@@ -90,7 +90,7 @@ standalone renderer and the compact PC-link result serializer.
 The final page `0x0800FE00` is erased as a unit and one 48-byte record is
 rewritten and verified:
 
-- **Header** at `0x00`: magic `0x4F4C4350`, version `3`, payload length `32`.
+- **Header** at `0x00`: magic `0x4F4C4350`, version `4`, payload length `32`.
 - **Calibration** at `0x0C`: 16-byte payload (ADC scale at `+12` and three
   timed-path bytes). Validation rejects implausible values; first-boot
   failure falls back to defaults, while recalibration failure keeps the
@@ -99,7 +99,8 @@ rewritten and verified:
   continuity_code, 0, 0, 0, 0, 0}`. Manual functions are transient and not
   stored.
 - **Reserved** at `0x24`: eight zero bytes.
-- **CRC-32** at `0x2C`: computed over the first 44 bytes.
+- **CRC-8** at `0x2C`: computed over the first 44 bytes; bytes `0x2D..0x2F`
+  reserved zero.
 
 The USB updater carrier writes `0xFF` to the final page, so it is erased on
 each reflash and calibration runs once on first boot.

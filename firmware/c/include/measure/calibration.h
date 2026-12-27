@@ -1,5 +1,5 @@
 /* Persistent calibration record access and stock calibration primitives.
- * Calibration and settings share the CRC-32 protected record on the final
+ * Calibration and settings share the CRC-8 protected record on the final
  * flash page at 0x0800FE00.
  */
 #ifndef OPENLCR_C_CALIBRATION_H

@@ -1,21 +1,7 @@
 /* Compact PC-link v1 frame codec: CRC-8/ATM and bounded streaming parser. */
 #include "pc_codec.h"
 
-uint8_t pc_crc8(const uint8_t *data, uint8_t len)
-{
-    uint8_t crc = 0U;
-    for (uint8_t i = 0U; i < len; ++i) {
-        crc ^= data[i];
-        for (uint8_t bit = 0U; bit < 8U; ++bit) {
-            bool high = (crc & 0x80U) != 0U;
-            crc = (uint8_t)(crc << 1);
-            if (high) {
-                crc ^= 0x07U;
-            }
-        }
-    }
-    return crc;
-}
+#include "crc.h"
 
 uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
                         const uint8_t *payload, uint8_t payload_len)
@@ -32,7 +18,7 @@ uint8_t pc_frame_encode(uint8_t *out, uint8_t seq, uint8_t cmd,
         out[5U + i] = payload[i];
     }
     uint8_t total = (uint8_t)(6U + payload_len);
-    out[total - 1U] = pc_crc8(&out[2], (uint8_t)(3U + payload_len));
+    out[total - 1U] = crc8_bytes(&out[2], (uint8_t)(3U + payload_len));
     return total;
 }
 
@@ -103,7 +89,7 @@ uint8_t pc_parser_feed(pc_parser_t *parser, uint8_t byte,
         if (count < total) {
             return 0U;
         }
-        if (pc_crc8(&parser->buf[2], (uint8_t)(3U + len))
+        if (crc8_bytes(&parser->buf[2], (uint8_t)(3U + len))
             != parser->buf[total - 1U]) {
             drop_leading(parser, 1U);
             continue;

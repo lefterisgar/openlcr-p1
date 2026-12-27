@@ -60,6 +60,7 @@ class CLogicHostTests(unittest.TestCase):
                 str(src("dht_decode.c")),
                 str(src("ui_text.c")),
                 str(src("pc_codec.c")),
+                str(src("crc.c")),
                 "-o", str(exe),
             ]
             subprocess.run(cmd, check=True, capture_output=True, text=True)
@@ -77,6 +78,7 @@ class CLogicHostTests(unittest.TestCase):
                 str(src("pc_link.c")),
                 str(src("pc_codec.c")),
                 str(src("settings.c")),
+                str(src("crc.c")),
                 "-o", str(exe),
             ]
             subprocess.run(cmd, check=True, capture_output=True, text=True)
@@ -313,7 +315,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("settings_deserialize_v1", settings)
         self.assertIn("OPENLCR_ZENER_SAMPLES", main)
         self.assertIn("STORAGE_RECORD_MAGIC", header("storage.h").read_text(encoding="utf-8"))
-        self.assertIn("RECORD_VERSION 3UL", storage)
+        self.assertIn("RECORD_VERSION 4UL", storage)
         self.assertIn("RECORD_SIZE 48UL", storage)
         self.assertIn("RECORD_PAYLOAD_LEN 32UL", storage)
         self.assertNotIn("settings_step_test_mode", settings)
@@ -573,7 +575,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("settings_serialize", settings)
         self.assertIn("settings_deserialize", settings)
         self.assertIn("STORAGE_RECORD_MAGIC", storage)
-        self.assertIn("crc32_bytes", storage)
+        self.assertIn("crc8_bytes", storage)
         self.assertIn("STORAGE_PAGE_ADDR", storage)
         self.assertIn("STORAGE_PAGE_ADDR   0x0800FE00UL", header("storage.h").read_text(encoding="utf-8"))
         self.assertIn("_Static_assert", storage)

@@ -8,9 +8,6 @@
 #define PC_MAX_PAYLOAD 64U
 #define PC_MAX_FRAME   70U /* 5 header bytes + 64-byte payload + CRC */
 
-/* CRC-8/ATM: polynomial 0x07, init 0x00, no reflection or xor-out. */
-uint8_t pc_crc8(const uint8_t *data, uint8_t len);
-
 /* Encode a complete request/response frame into out (capacity >= 70; required).
  * payload may be NULL only when payload_len is 0. Returns the frame length
  * (6 + payload_len), or 0 if payload_len > 64. */

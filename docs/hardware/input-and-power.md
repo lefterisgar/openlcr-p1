@@ -236,7 +236,7 @@ OpenLCR handles this in clean C:
   and leaves it low (the display is the only device on those GPIO lines),
   clocks bytes with an unrolled loop and uses single-window writes for lines.
 - **Persistence:** standard builds write only the final persistence page
-  `0x0800FE00–0x08010000`, holding one 48-byte CRC-32 protected record for
+  `0x0800FE00–0x08010000`, holding one 48-byte CRC-8 protected record for
   calibration and settings; the rest of the page stays erased. See
   [recovery.md](../recovery.md).
 

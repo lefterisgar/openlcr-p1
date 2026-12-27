@@ -31,7 +31,7 @@ in stock and the persistent record.
 | Interval | Length | Use |
 | --- | ---: | --- |
 | `[0x08001800, 0x0800FE00)` | 58,880 B | Application image window. |
-| `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-32 record at `+0x00`, rest erased (`0xFF`). |
+| `[0x0800FE00, 0x08010000)` | 512 B | OpenLCR persistence page: one 48-byte CRC-8 record at `+0x00`, rest erased (`0xFF`). |
 | `[0x20000000, 0x200018C8)` | SRAM window | OpenLCR `.bss` (including the 128-byte USART1 RX ring), runtime state and stack. |
 
 OpenLCR's English font is a 76-glyph subset: 75 printable ASCII glyphs plus

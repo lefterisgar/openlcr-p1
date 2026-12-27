@@ -269,7 +269,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   first boot or previous-calibration retention when recalibrating. The
   Calibration menu page shows status/action while Diagnostics holds the
   numeric calibration values. Standard builds persist calibration and settings
-  together in one CRC-32 protected record on the final flash page
+  together in one CRC-8 protected record on the final flash page
   `0x0800FE00–0x08010000`.
 - **Manual functions (transient, opened from Tools → Measurements; no
   persisted On/Off state):** Continuity, Live-R and Potentiometer use
@@ -319,7 +319,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   bytes, checksum, frames/errors, last status). An external 4.7k–10k DATA
   pull-up is recommended; wrong candidates briefly bias the sensor through
   the frontend resistors and pin current/voltage remain unverified.
-- **Persistence:** one 48-byte CRC-32 protected record on the final flash
+- **Persistence:** one 48-byte CRC-8 protected record on the final flash
   page holds the 16-byte calibration payload and the 8-byte settings payload.
   Calibration and settings are rewritten together because the page erases as
   a unit; the updater leaves the page erased, so first boot calibrates once.
