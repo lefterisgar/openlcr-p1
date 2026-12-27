@@ -1,19 +1,20 @@
 /* Flat Tools overlay opened by holding MODE/ZENER while idle.
  *
- * Implemented entries in order: Measurements submenu (Continuity / Live R /
- * DHT / Potentiometer, transient manual functions with no On/Off state),
- * PC Mode, Threshold (5/10/50/100 Ω), Buzzer, Auto-off, Diagnostics,
- * Restore defaults (erases persisted data and re-enters first-boot
- * calibration) and About.
+ * Implemented top-level entries in order: Measurements submenu (Continuity /
+ * Live R / Potentiometer / DHT, transient manual functions with no On/Off
+ * state), PC Mode, Diagnostics, Settings submenu (Threshold 5/10/50/100 Ω,
+ * Buzzer, Auto-off, Restore defaults) and About. Every menu level fits on
+ * one six-row screen.
  *
  * Controls:
- *   list / Measurements : TEST short = OK/edit/open, ZENER short = next item,
+ *   list / submenus : TEST short = OK/edit/open, ZENER short = next item,
  *           ZENER long = continuous next while held,
- *           TEST long = leave menu to home from Tools / back to Tools from
- *           submenu or detail pages (hold TEST again at home to power off)
+ *           TEST long = leave menu to home from Tools / up one level from
+ *           Measurements/Settings/detail pages (hold TEST again at home to
+ *           power off)
  *   detail        : TEST short = OK/back (confirm: yes), ZENER short/long =
- *                   back/no,
- *                   TEST long = back to list
+ *                   back/no; confirm returns to Settings on No,
+ *                   TEST long = up one level
  * Opening disables Zener/PF6 and IR; flipping the PC14 IR/transistor switch
  * exits the menu to that mode, and selecting a manual-function entry while
  * PC14 is high also returns directly to IR instead of starting it.
@@ -35,6 +36,12 @@ typedef enum {
 
 /* Start the menu on a fresh list page. */
 void menu_open(void);
+
+/* Reopen Tools at the top-level list with PC Mode selected. */
+void menu_reopen_pc(void);
+
+/* Reopen Tools inside Measurements with the given manual mode selected. */
+void menu_reopen_measurement(uint8_t manual_mode);
 
 /* Consume one input event and return the next menu action for the caller. */
 menu_result_t menu_handle_event(uint8_t event);

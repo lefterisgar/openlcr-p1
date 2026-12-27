@@ -61,10 +61,11 @@ available, and the firmware build/packaging tests when Clang/LLD are available.
 
    The script treats blocking component/Zener calls with a 30 s timeout,
    reports the protocol regression result, and attempts to restore the
-   original settings and exit PC Mode at `SESSION_END` on both success and
-   failure. If cleanup cannot complete (for example, USB is unplugged or
-   cleanup is interrupted), hold TEST on the tester to leave PC Mode and
-   re-check settings. The script is separate from `make test`.
+   original settings and exit PC Mode at `SESSION_END` (back to Tools with PC
+   Mode selected) on both success and failure. If cleanup cannot complete (for
+   example, USB is unplugged or cleanup is interrupted), hold TEST on the
+   tester to leave PC Mode and re-check settings. The script is separate from
+   `make test`.
 
 Flashing is never automatic and never part of `make`; it always requires an
 explicit `--port` and `--confirm-test-device`.

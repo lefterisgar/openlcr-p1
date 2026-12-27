@@ -124,7 +124,7 @@ which the splash/HELLO/About version string is derived), `OPENLCR_BUILD_DATE`
 `OPENLCR_FEATURE_SERIAL_DIAG` stock diagnostic chatter switch (off),
 measurement compile-time parameters (`OPENLCR_ZENER_SAMPLES`,
 `OPENLCR_MANUAL_AVG_CYCLES`) and factory defaults including
-`OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Buzzer setting.
+`OPENLCR_DEFAULT_BUZZER_ON` for the Tools → Settings → Buzzer setting.
 
 The UI is intentionally **English-only**. All translatable UI labels are
 defined once as `STR_*` literal macros in `c/include/ui/ui_strings.h`;
@@ -157,27 +157,33 @@ Non-ASCII/UTF-8 text is not supported.
   loop suppresses LCD drawing and result/IR/manual beeps, ignores buttons
   except long TEST (normal press feedback still follows the Buzzer setting),
   pauses auto-off, skips low-battery supervision entirely and services PC-link
-  frames; SESSION_END or long TEST returns to standalone idle.
+  frames; SESSION_END or long TEST returns to the Tools menu (PC Mode row
+  selected).
 - **Inputs:** PC13 TEST, PF7 MODE/ZENER, PC14 transistor/IR switch. In
   component mode (PC14 low) short MODE toggles Zener mode; in IR mode (PC14
   high) short MODE cycles waveform -> IR Info -> IR History and never enables
   Zener (entering IR clears any active Zener/PF6). TEST short on IR History
   resets IR info/history memory and the cached last waveform (TEST is not a
   calibration trigger). Long MODE in idle or during a manual function opens
-  Tools. Tools and the Measurements submenu use one menu style: the same
-  left-aligned title + divider header, page badge, row start/spacing (y=22,
-  step 15), selected-row inversion and bottom `TEST:OK ZENER:Next` hint. TEST
-  short = OK/edit/open, ZENER short = next, long ZENER = continuous next while
-  held (release/MODE_REL stops); long TEST backs out of Measurements or a
-  detail page to the Tools list, while long TEST on the Tools list leaves to
-  home (hold TEST again at home to power off). Detail hints remain
-  `TEST:OK ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
+  Tools. Tools, Measurements and Settings use one menu style: the same
+  left-aligned title + divider header, row start/spacing (y=22, step 15),
+  selected-row inversion and bottom `TEST:OK ZENER:Next` hint. Every menu
+  level fits on one screen; long ZENER/held ZENER scrolls continuously in the
+  top list and both submenus (release/MODE_REL stops).
+  TEST short = OK/edit/open, ZENER short = next; long TEST goes up one level
+  (Measurements/Settings and detail pages return to Tools, Confirm reset
+  returns to Settings), while on the Tools list it leaves to home. Detail
+  hints remain `TEST:OK ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
   the PC14 switch while Tools is open saves and exits directly into that mode;
   selecting a manual function while PC14 is already high also exits straight
   to IR instead of briefly starting it. While a manual function is active,
-  short MODE/ZENER never enters Zener mode: DHT and Potentiometer toggle
+  short MODE/ZENER never enters Zener mode: Potentiometer and DHT toggle
   their Info page, while Continuity/Live R ignore it (their main screen
-  already shows the same value/threshold/status).
+  already shows the same value/threshold/status). Long TEST on any manual
+  function (main or Info page) stops it and reopens Tools → Measurements with
+  that function selected; long TEST in IR Info/History returns to the
+  waveform. Long TEST powers off only on top-level screens: component home,
+  Zener and IR waveform.
 - **Buzzer:** PB8 uses AF5 (`TIM8_CH1`) via `GPIOB_AFRH`, with TIM8 `BDTR`
   MOE bit15 and `CR1` ARPE+CEN enabled. The Buzzer setting gates beeps on every
   debounced button press, each continuous menu-scroll repeat, confirm/result/
@@ -209,16 +215,17 @@ Non-ASCII/UTF-8 text is not supported.
   with the measured voltage under `Vz:` even outside the stock valid band plus
   the reverse-insertion warning when the range flag is clear.
 - **Manual functions (component mode, PC14 low):** Tools → Measurements
-  lists Continuity, Live R, DHT and Potentiometer. TEST opens the selected
+  lists Continuity, Live R, Potentiometer and DHT. TEST opens the selected
   function directly and exits the menu; there is no On/Off state and no
   persisted test mode. ZENER short steps through the list and long ZENER
   scrolls continuously; long TEST returns to Tools from Measurements and
   detail pages.
   While a manual function is active, short ZENER
-  never enables Zener mode: DHT and Potentiometer toggle
+  never enables Zener mode: Potentiometer and DHT toggle
   their Info page, while Continuity/Live R ignore it; long ZENER opens Tools
-  and stops the function. Entering Tools from an active function stops it and
-  returning home resumes normal Auto measurement.
+  and stops the function. Long TEST stops the function and reopens Tools →
+  Measurements with the function selected; entering Tools from an active
+  function stops it and returning home resumes normal Auto measurement.
   Continuity/Live R/Potentiometer use the bounded per-pair
   `measure_manual_resistance()` primitive with stock settling/sampling
   selectors (one pair per main loop tick, no full-scan timing) so readings
@@ -267,9 +274,9 @@ Non-ASCII/UTF-8 text is not supported.
   decode (NEC, RC6 and others), waveform/Info screens, optional decode beep.
   Identical non-repeat frames within 150 ms are treated as one button press,
   suppressing duplicate beeps, frame counts and history entries.
-- **Tools menu:** paged overlay with the Measurements submenu (Continuity,
-  Live R, DHT, Potentiometer), PC Mode, Threshold, Buzzer, Auto-off,
-  Diagnostics, Restore defaults and About. Manual functions are opened directly
+- **Tools menu:** single-page overlay with Measurements (Continuity, Live R,
+  Potentiometer, DHT), PC Mode, Diagnostics, Settings (Threshold, Buzzer,
+  Auto-off, Restore defaults) and About. Manual functions are opened directly
   from Measurements, not toggled On/Off. Diagnostics shows the battery and
   numeric calibration values (Scale, T21, T20, T10). Calibration runs at first
   boot when the stored record is missing or invalid, and after **Restore
@@ -283,7 +290,8 @@ Non-ASCII/UTF-8 text is not supported.
   Component/Zener acquisition and latch compact results; manual/DHT/Pot and IR
   continue to be serviced without LCD or result/IR/manual beep output, while
   button-press feedback still follows the Buzzer setting. `SESSION_END` sends
-  OK first, then exits; long TEST also exits to standalone idle. The compact
+  OK first, then exits; long TEST also exits, both returning to Tools with the
+  PC Mode row selected. The compact
   v2 protocol covers handshake/status, cleaned diagnostics (including read-only
   calibration state) and settings, function control/results, manual/DHT/Pot
   getters and hold, IR get/history/reset, and bounded raw diagnostic
@@ -310,9 +318,9 @@ Non-ASCII/UTF-8 text is not supported.
   Info Ω and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
   Pot `Err:` fields sit one character left so two-digit values fit on-screen.
   DHT Info labels and DHT `%`/`C` units stay static. Menu list and
-  Measurements navigation repaint only the affected rows (page changes
-  repaint only the list area); Tools ↔ Measurements repaints only the
-  title/badge/rows, keeping the divider and footer untouched; detail pages
+  Measurements/Settings navigation repaint only the affected rows; Tools ↔
+  Measurements/Settings repaints only the title/list rows, keeping the divider
+  and footer untouched; detail pages
   clear because their layout and hint change. Non-Zener
   identification/idle/measuring/unknown screens keep the shared warning
   image, ZIF socket panel and divider line and repaint only the title row.

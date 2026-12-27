@@ -4,8 +4,9 @@
 Run with the tester in Tools -> PC Mode, all sockets open, and pass the
 explicit CH341 serial port, for example:
     python3 tools/pc_mode_hw_test.py --port /dev/ttyUSB0
-The script restores settings and exits PC Mode at SESSION_END; on failure it
-attempts the same cleanup before closing the port.
+The script restores settings and exits PC Mode at SESSION_END (returning to
+the Tools menu with PC Mode selected); on failure it attempts the same
+cleanup before closing the port.
 """
 import argparse
 import os
@@ -460,7 +461,7 @@ def main():
         link.write(frame(0xAA, C['PING']))
         time.sleep(0.5)
         link._read_some(0.3)
-        ok(len(link.rx) == 0, 'no response after SESSION_END (standalone idle)')
+        ok(len(link.rx) == 0, 'no response after SESSION_END (Tools menu)')
 
         print(f'ALL {passed} CHECKS PASSED')
     finally:

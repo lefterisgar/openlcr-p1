@@ -67,6 +67,7 @@
 #define STR_VZ "Vz:"
 #define STR_MENU_TITLE "Tools"
 #define STR_MENU_MEASUREMENTS "Measurements"
+#define STR_MENU_SETTINGS "Settings"
 #define STR_CONTINUITY "Continuity"
 #define STR_MENU_BUZZER "Buzzer"
 #define STR_MENU_AUTO_OFF "Auto-off"

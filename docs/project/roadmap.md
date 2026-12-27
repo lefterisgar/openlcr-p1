@@ -26,9 +26,9 @@
   long TEST while normal press feedback follows the Buzzer setting, pauses
   auto-off, skips low-battery supervision, reuses component/Zener acquisition
   without rendering, services manual/DHT/Pot and IR state without display
-  output, and exits to standalone idle on `SESSION_END` or long TEST. USART1,
-  its PA9/PA10 pin mux and the IRQ28 RX ring are opened only while PC Mode is
-  active and shut down on exit.
+  output, and exits to the Tools menu (PC Mode selected) on `SESSION_END` or
+  long TEST. USART1, its PA9/PA10 pin mux and the IRQ28 RX ring are opened
+  only while PC Mode is active and shut down on exit.
 - **PC-link v2 protocol:** framing remains compact little-endian CRC-8/ATM
   with a 64-byte payload bound, v1-compatible measurement/result/IR behavior
   and bounded raw diagnostic `g_measure` chunks. The v2 major removes

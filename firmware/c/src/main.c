@@ -169,6 +169,9 @@ static void pc_mode_exit(void)
     g_ir_screen = IR_SCREEN_WAVE;
     g_ir_has_last = 0U;
     pc_reset_runtime();
+    g_menu_switch_state = input_ir_switch_high() ? 1U : 0U;
+    g_menu_active = 1U;
+    menu_reopen_pc();
 }
 
 static void pc_service_ir(void)
@@ -463,9 +466,8 @@ static void handle_low_power(uint32_t now)
 /* Enter the flat Tools overlay from the normal idle/result screen.  Opening
  * the overlay turns off Zener excitation and disarms IR capture; on exit the
  * normal mode screen is redrawn from the current switch state. */
-static void enter_menu(void)
+static void enter_menu_common(void)
 {
-    manual_stop();
     if (zener_enabled()) {
         g_measure.zener_flags &= (uint8_t)~1U;
         set_pf6(false);
@@ -479,7 +481,40 @@ static void enter_menu(void)
     g_menu_switch_state = input_ir_switch_high() ? 1U : 0U;
     g_idle_ticks = 0UL;
     g_auto_expired = 0U;
+}
+
+static void enter_menu(void)
+{
+    manual_stop();
+    enter_menu_common();
     menu_open();
+}
+
+static void enter_menu_measurement(uint8_t mode)
+{
+    manual_stop();
+    enter_menu_common();
+    menu_reopen_measurement(mode);
+}
+
+/* Long TEST is the Back button: up one level everywhere, powering off only
+ * from top-level screens (component home, Zener, IR waveform). */
+static void long_test_back(void)
+{
+    if (manual_mode_active()) {
+        uint8_t mode = manual_active_mode();
+        enter_menu_measurement(mode);
+        return;
+    }
+    if (!zener_enabled() && input_ir_switch_high()
+        && g_ir_screen != IR_SCREEN_WAVE) {
+        g_ir_screen = IR_SCREEN_WAVE;
+        draw_ir_current_page(true);
+        g_screen_state = 1U;
+        return;
+    }
+    menu_flush_settings();
+    power_off_long_press();
 }
 
 static void state_idle(uint8_t event)
@@ -724,8 +759,8 @@ int main(void)
             g_auto_expired = 0U;
         }
         if (event == INPUT_EVENT_TEST_LONG && g_menu_active == 0U) {
-            menu_flush_settings();
-            power_off_long_press();
+            long_test_back();
+            continue;
         }
         if (g_menu_active != 0U) {
             /* A deliberate IR/transistor switch flip leaves the menu and

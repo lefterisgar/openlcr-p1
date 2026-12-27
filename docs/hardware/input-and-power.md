@@ -192,29 +192,32 @@ OpenLCR handles this in clean C:
   matching stock (there is no mid-measurement cancellation path). Every
   debounced button press beeps when the Buzzer setting is on, as does each
   continuous menu-scroll repeat. In manual modes TEST toggles Hold/Resume;
-  short ZENER never activates Zener mode (DHT and Potentiometer
+  short ZENER never activates Zener mode (Potentiometer and DHT
   use it to toggle their Info page; Continuity/Live R ignore it), and leaving
-  via long MODE/Tools or the IR switch stops the function. Long TEST powers
-  off everywhere except Tools menu back navigation, the Tools-list exit to
-  home, and PC Mode (where long TEST exits to standalone idle instead of
-  powering off).
+  via long MODE/Tools or the IR switch stops the function. Long TEST is the
+  Back button: manual functions reopen Tools -> Measurements with the
+  function selected, IR Info/History return to the waveform, menus move up
+  one level, and the Tools list returns home. It powers off only on top-level
+  screens: component home, Zener and IR waveform. In PC Mode it exits back to
+  Tools with PC Mode selected instead of powering off.
 - **PC Mode input:** all buttons except long TEST are ignored; normal
-  debounced button-press feedback still follows the Buzzer setting. The
+  debounced button-press feedback still follows the Buzzer setting. Long TEST
+  exits to the Tools menu with PC Mode selected rather than powering off. The
   physical PC14 IR switch is not used to select functions in PC Mode and is
   only reported by `DIAG_GET` (alongside internal battery estimate, calibration
   record validity, live ADC scale and raw timing bytes).
   Auto-off is paused and low-battery supervision (sampling, countdown and
   power-off) is completely skipped while PC Mode is active.
 - **Auto-off protection:** the idle timer resets while TEST or MODE is held,
-  including MODE continuous scrolling in the Tools and Measurements lists, so
-  holding buttons in menus never expires auto-off.
-- **Menu consistency:** Tools and the Measurements submenu share one style:
-  left-aligned title + divider, page badge, row start/spacing (y=22, step
-  15), selected-row inversion and `TEST:OK ZENER:Next` hint; holding
-  MODE/ZENER scrolls continuously (short advances one, long TEST backs to
-  Tools from Measurements or detail pages). Tools ↔ Measurements repaints
-  only the title/badge/rows, keeping the divider and footer intact. Selecting
-  a manual-function entry (Continuity, Live R, DHT, Potentiometer) while the
+  including MODE continuous scrolling in the Tools, Measurements and Settings
+  lists, so holding buttons in menus never expires auto-off.
+- **Menu consistency:** Tools, Measurements and Settings share one style:
+  left-aligned title + divider, row start/spacing (y=22, step 15),
+  selected-row inversion and `TEST:OK ZENER:Next` hint; holding MODE/ZENER
+  scrolls continuously (short advances one, long TEST moves up one level; all
+  levels fit on one screen). Tools ↔ submenus repaint only the title/list
+  rows, keeping the divider and footer intact. Selecting a manual-function
+  entry (Continuity, Live R, Potentiometer, DHT) while the
   PC14 switch is in IR position exits straight back to IR instead of briefly
   starting it first.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
@@ -225,7 +228,7 @@ OpenLCR handles this in clean C:
   screens keep the original stock ZIF/pinout layout under the shared header.
 - **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
   resistance pair per main-loop tick without TEST cancellation.
-  DHT and Potentiometer have a short-MODE Info page; Continuity/Live-R ignore
+  Potentiometer and DHT have a short-MODE Info page; Continuity/Live-R ignore
   MODE short because their main screen already shows value/threshold/status.
   DHT11/DHT22 probes all six 3-pin permutations; an external 4.7k–10k DATA
   pull-up is recommended and frontend current/voltage

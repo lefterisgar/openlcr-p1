@@ -217,12 +217,12 @@ The script exercises the v2 protocol regression (handshake, combined
 diagnostics/calibration and settings payloads, raw chunks, component/Zener
 acquisitions, manual/DHT/Pot getters, IR getters, error cases and
 `SESSION_END`). It uses a 30 s timeout for blocking component/Zener
-acquisitions, attempts to restore the original settings and exit PC Mode on
-both success and failure, and is intentionally separate from `make test`. If
-cleanup cannot complete (for example, the port is disconnected or cleanup is
-interrupted), hold **TEST** to leave PC Mode and verify/re-enter settings; the
-device has no cancel or status-retry deduplication for a timed-out blocking
-request.
+acquisitions, attempts to restore the original settings and exit PC Mode to
+the Tools menu (PC Mode selected) on both success and failure, and is
+intentionally separate from `make test`. If cleanup cannot complete (for
+example, the port is disconnected or cleanup is interrupted), hold **TEST** to
+leave PC Mode and verify/re-enter settings; the device has no cancel or
+status-retry deduplication for a timed-out blocking request.
 
 ## Troubleshooting
 

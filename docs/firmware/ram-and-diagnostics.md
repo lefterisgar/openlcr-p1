@@ -166,7 +166,7 @@ calls `startup_calibration_path` (`0x08003E60`):
   assertions and the build-size limit. The rest of the page stays erased. The
   updater writes `0xFF` to the final page on every flash, so a newly flashed
   image runs calibration once.
-- **Recalibration:** **Tools → Restore defaults → TEST** erases the entire
+- **Recalibration:** **Tools → Settings → Restore defaults → TEST** erases the entire
   persistence page, resets settings to defaults and re-enters first-boot
   calibration; reflashing also erases the page and reruns calibration.
   Standalone calibration is not otherwise triggered by TEST (component mode

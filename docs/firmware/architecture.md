@@ -62,7 +62,7 @@ recursively sorted by basename to keep link order deterministic. See
    drawing and result/IR/manual beeps, ignores buttons except long TEST while
    normal press feedback follows the Buzzer setting, pauses auto-off and
    completely skips low-battery supervision. `SESSION_END` or long TEST returns
-   to standalone idle and shuts USART1/RX IRQ down again.
+   to the Tools menu (PC Mode row selected) and shuts USART1/RX IRQ down again.
 
 ## Measurement dispatch
 
@@ -114,24 +114,29 @@ each reflash and calibration runs once on first boot.
   (PC14 high), short MODE cycles waveform/IR Info/IR History and Zener is never
   enabled. Short TEST on IR History resets IR info/history memory and the last
   decoded frame.
-- Long MODE in idle or during a manual function opens Tools. Tools and the
-  Measurements submenu use TEST short = OK/edit/open, ZENER short = next, long
-  ZENER = continuous next while held; long TEST backs to the Tools list from
-  Measurements or detail pages and exits to home from the Tools list. The
-  Measurements submenu holds the transient manual functions (Continuity, Live
-  R, DHT, Potentiometer); settings and actions include Diagnostics, PC Mode,
-  Settings entries and About. Restore defaults erases the persistence page,
-  resets settings and re-enters first-boot calibration. Short MODE/ZENER
-  toggles the Info page only for
-  DHT and Potentiometer; Continuity/Live R ignore it. Short MODE/ZENER never
-  enters Zener mode while a manual function is active. Selecting a
-  manual-function entry while PC14 is high exits straight to IR rather than
-  flashing it first. Leaving Tools returns to normal Auto measurement without
-  any persisted On/Off state.
+- Long MODE in idle or during a manual function opens Tools. Tools,
+  Measurements and Settings use TEST short = OK/edit/open, ZENER short = next,
+  long ZENER = continuous next while held; long TEST goes up one level
+  (submenus/detail pages to Tools, Confirm reset to Settings, Tools list to
+  home). The top-level Tools list fits on one screen: Measurements (transient manual
+  functions Continuity, Live R, Potentiometer, DHT), PC Mode, Diagnostics,
+  Settings (Threshold, Buzzer, Auto-off, Restore defaults) and About. Restore
+  defaults erases the persistence page, resets settings and re-enters
+  first-boot calibration. Short MODE/ZENER toggles the Info page only for
+  Potentiometer and DHT; Continuity/Live R ignore it. Short MODE/ZENER never
+  enters Zener mode while a manual function is active. Long TEST on any
+  manual function (main or Info page) stops it and reopens Tools ->
+  Measurements with that function selected; long TEST in IR Info/History
+  returns to the waveform. Long TEST powers off only on top-level screens:
+  component home, Zener and IR waveform. Selecting a manual-function entry
+  while PC14 is high exits straight to IR rather than flashing it first.
+  Leaving Tools returns to normal Auto measurement without any persisted
+  On/Off state.
 - In PC Mode all buttons except long TEST are ignored, while normal
-  button-press feedback still follows the Buzzer setting; long TEST exits to
-  standalone idle instead of powering off. The physical PC14 switch is not
-  used to choose functions in PC Mode and is only reported by diagnostics.
+  button-press feedback still follows the Buzzer setting; long TEST exits back
+  to the Tools menu (PC Mode selected) instead of powering off. The physical
+  PC14 switch is not used to choose functions in PC Mode and is only reported
+  by diagnostics.
 - Result screens use the shared title + divider header. Result titles use
   component nouns (`Capacitor`, `Resistor`, `Dual Resistors`, `N-channel
   MOSFET`); quantity labels remain Capacitance/Resistance/Inductance.

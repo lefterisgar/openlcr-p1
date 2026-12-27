@@ -26,6 +26,9 @@ void manual_start(uint8_t mode);
 /* True while a manual function is open. */
 bool manual_mode_active(void);
 
+/* Active manual mode, or MANUAL_MODE_NONE when stopped. */
+uint8_t manual_active_mode(void);
+
 /* Called once per main-loop tick when a function is active, idle and in
  * component mode.  Manages periodic measurement, PB3 relay hold, buzzer tone
  * (continuity) and drawing. */

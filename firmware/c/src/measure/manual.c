@@ -1599,6 +1599,11 @@ bool manual_mode_active(void)
     return g_active != 0U;
 }
 
+uint8_t manual_active_mode(void)
+{
+    return (g_active != 0U) ? g_mode : (uint8_t)MANUAL_MODE_NONE;
+}
+
 void manual_start(uint8_t mode)
 {
     if (mode <= (uint8_t)MANUAL_MODE_NONE || mode > (uint8_t)MANUAL_MODE_DHT) {

@@ -1,14 +1,14 @@
-/* Tools overlay: Measurements submenu, settings, diagnostics, restore
- * defaults and about.  The four transient manual functions (Continuity,
- * Live R, DHT and Potentiometer) live in the Measurements submenu; they have
- * no On/Off state and are never stored in settings.
+/* Tools overlay: Measurements and Settings submenus, PC Mode, diagnostics
+ * and about. The four transient manual functions (Continuity, Live R,
+ * Potentiometer and DHT) live in the Measurements submenu; Threshold, Buzzer,
+ * Auto-off and Restore defaults live in the Settings submenu. They have no
+ * On/Off state and are never stored in settings.
  *
- * Layout is a single vertical list with six visible rows per page (8 items ->
- * two pages: 6 + 2), plus the four-row Measurements submenu.  Moving within a
- * page repaints only the two affected rows; a page change repaints only the list
- * rows and the page badge.  Tools <-> Measurements switches repaint only the
- * title/badge/rows, leaving the divider and shared footer untouched.  Full
- * redraws are used only for detail pages.
+ * Layout is one six-row Tools list plus the four-row Measurements and
+ * Settings submenus. Moving within the list or a submenu repaints only the
+ * two affected rows. Tools <-> submenu switches repaint only the title/rows,
+ * leaving the divider and shared footer untouched. Full redraws are used only
+ * for detail pages.
  *
  * Editing settings updates the RAM copy immediately; flash is written once on
  * exit (or before a power-off path) through storage_save_all(), which also
@@ -35,7 +35,6 @@
 #define MENU_DIM       0xa534U
 #define MENU_ACCENT    0x04dbU
 
-#define MENU_VISIBLE_ROWS 6U
 #define MENU_ROW_Y0       22U
 #define MENU_ROW_STEP     15U
 #define MENU_REPEAT_TICKS 18U /* ~90 ms while ZENER is held in the list */
@@ -44,11 +43,8 @@
 enum {
     ITEM_MEASUREMENTS = 0,
     ITEM_PC_MODE,
-    ITEM_CONT_THRESH,
-    ITEM_BUZZER,
-    ITEM_AUTO_OFF,
     ITEM_DIAGNOSTICS,
-    ITEM_DEFAULTS,
+    ITEM_SETTINGS,
     ITEM_ABOUT,
     ITEM_COUNT
 };
@@ -56,6 +52,7 @@ enum {
 typedef enum {
     SCREEN_LIST = 0,
     SCREEN_MEASUREMENTS,
+    SCREEN_SETTINGS,
     SCREEN_DIAGNOSTICS,
     SCREEN_CONFIRM_RESET,
     SCREEN_ABOUT
@@ -64,28 +61,36 @@ typedef enum {
 static const char *const kMenuItems[ITEM_COUNT] = {
     STR_MENU_MEASUREMENTS,
     STR_PC_MODE,
-    STR_MANUAL_THRESH,
-    STR_MENU_BUZZER,
-    STR_MENU_AUTO_OFF,
     STR_MENU_DIAGNOSTICS,
-    STR_MENU_DEFAULTS,
+    STR_MENU_SETTINGS,
     STR_MENU_ABOUT,
 };
 
-static const char *const kMeasurementItems[4] = {
-    STR_CONTINUITY, STR_TEST_LIVER, STR_TEST_DHT, STR_POT_TITLE
+#define MEASUREMENT_COUNT 4U
+static const char *const kMeasurementItems[MEASUREMENT_COUNT] = {
+    STR_CONTINUITY, STR_TEST_LIVER, STR_POT_TITLE, STR_TEST_DHT
 };
-static const uint8_t kManualModes[4] = {
-    MANUAL_MODE_CONTINUITY, MANUAL_MODE_LIVE_R, MANUAL_MODE_DHT, MANUAL_MODE_POT
+_Static_assert((uint8_t)MANUAL_MODE_CONTINUITY == 1U
+               && (uint8_t)MANUAL_MODE_DHT == MEASUREMENT_COUNT,
+               "measurement menu order must match manual_mode_t");
+
+/* Settings submenu order; must match kSettingItems[]. */
+enum {
+    SETTING_THRESH = 0,
+    SETTING_BUZZER,
+    SETTING_AUTO_OFF,
+    SETTING_DEFAULTS,
+    SETTING_COUNT
 };
-#define MEASUREMENT_COUNT ((uint8_t)4)
+
+static const char *const kSettingItems[SETTING_COUNT] = {
+    STR_MANUAL_THRESH, STR_MENU_BUZZER, STR_MENU_AUTO_OFF, STR_MENU_DEFAULTS
+};
+#define SETTING_ITEM_COUNT ((uint8_t)SETTING_COUNT)
 
 #define MENU_ITEM_COUNT ((uint8_t)ITEM_COUNT)
-#define MENU_PAGES \
-    ((uint8_t)((MENU_ITEM_COUNT + MENU_VISIBLE_ROWS - 1U) / MENU_VISIBLE_ROWS))
 
 static uint8_t g_selected;
-static uint8_t g_page;
 static uint8_t g_sub_sel;
 static uint8_t g_open_mode;
 static menu_screen_t g_screen;
@@ -115,7 +120,7 @@ static void draw_title_divider(const char *title)
     lcr_lcd_fill_rect(0U, 18U, 128U, 1U, MENU_DIM);
 }
 
-/* Replace only the title/badge row, keeping the divider and footer intact. */
+/* Replace only the title row, keeping the divider and footer intact. */
 static void draw_title_only(const char *title)
 {
     lcr_lcd_fill_rect(0U, 2U, 128U, 16U, MENU_BG);
@@ -136,34 +141,28 @@ static uint8_t row_y(uint8_t slot)
     return (uint8_t)(MENU_ROW_Y0 + slot * MENU_ROW_STEP);
 }
 
-static const char *item_value_text(uint8_t item)
+static const char *setting_value_text(uint8_t item)
 {
+    static const char *const kContinuityText[SETTINGS_CONT_COUNT] = {
+        STR_CONT_5, STR_CONT_10, STR_CONT_50, STR_CONT_100
+    };
+    static const char *const kAutoOffText[SETTINGS_AUTO_OFF_COUNT] = {
+        STR_AUTO_30S, STR_AUTO_60S, STR_AUTO_120S, STR_AUTO_300S, STR_OFF
+    };
     const openlcr_settings_t *s = settings_const();
     switch (item) {
-    case ITEM_CONT_THRESH:
-        switch ((settings_continuity_t)s->continuity_code) {
-        case SETTINGS_CONT_5OHM: return STR_CONT_5;
-        case SETTINGS_CONT_50OHM: return STR_CONT_50;
-        case SETTINGS_CONT_100OHM: return STR_CONT_100;
-        case SETTINGS_CONT_10OHM:
-        default: return STR_CONT_10;
-        }
-    case ITEM_BUZZER:
-        return settings_buzzer_text();
-    case ITEM_AUTO_OFF:
-        switch ((settings_auto_off_t)s->auto_off_code) {
-        case SETTINGS_AUTO_OFF_30S:
-            return STR_AUTO_30S;
-        case SETTINGS_AUTO_OFF_60S:
-            return STR_AUTO_60S;
-        case SETTINGS_AUTO_OFF_120S:
-            return STR_AUTO_120S;
-        case SETTINGS_AUTO_OFF_300S:
-            return STR_AUTO_300S;
-        case SETTINGS_AUTO_OFF_OFF:
-        default:
-            return STR_OFF;
-        }
+    case SETTING_THRESH: {
+        uint8_t code = s->continuity_code;
+        return (code < (uint8_t)SETTINGS_CONT_COUNT) ? kContinuityText[code]
+                                                    : STR_CONT_10;
+    }
+    case SETTING_BUZZER:
+        return (s->buzzer_on != 0U) ? STR_ON : STR_OFF;
+    case SETTING_AUTO_OFF: {
+        uint8_t code = s->auto_off_code;
+        return (code < (uint8_t)SETTINGS_AUTO_OFF_COUNT) ? kAutoOffText[code]
+                                                        : STR_OFF;
+    }
     default:
         return 0;
     }
@@ -185,49 +184,19 @@ static void draw_menu_row(uint8_t y, const char *label, const char *value,
     }
 }
 
-static void draw_row_ex(uint8_t item, bool selected, bool bg_cleared)
+static void draw_row(uint8_t item, bool selected, bool bg_cleared)
 {
-    if (item >= MENU_ITEM_COUNT) {
-        return;
-    }
-    uint8_t slot = (uint8_t)(item - (uint8_t)(g_page * MENU_VISIBLE_ROWS));
-    if (slot >= MENU_VISIBLE_ROWS) {
-        return;
-    }
-    draw_menu_row(row_y(slot), kMenuItems[item], item_value_text(item),
-                  selected, bg_cleared);
+    draw_menu_row(row_y(item), kMenuItems[item], 0, selected, bg_cleared);
 }
 
-static void draw_row(uint8_t item, bool selected)
-{
-    draw_row_ex(item, selected, false);
-}
-
-static void draw_page_badge(uint8_t page, uint8_t pages)
-{
-    char badge[4];
-    badge[0] = (char)('1' + page);
-    badge[1] = '/';
-    badge[2] = (char)('0' + pages);
-    badge[3] = '\0';
-    text_at((uint8_t)(128U - 3U * 6U - 3U), 4U, badge, MENU_FG, MENU_BG);
-}
-
-/* Repaint only the six list rows and the page badge (used on page changes).
- * Rows occupy y=21..110; the title/divider at the top and hint at y=114 stay
- * untouched, so no full-screen clear is needed. */
-static void draw_page_rows(void)
+/* Repaint only the top-level list rows. Rows occupy y=21..110; title/divider
+ * at the top and the hint at y=114 stay untouched, so no full-screen clear is
+ * needed. */
+static void draw_list_rows(void)
 {
     lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
-    draw_page_badge(g_page, MENU_PAGES);
-
-    uint8_t first = (uint8_t)(g_page * MENU_VISIBLE_ROWS);
-    for (uint8_t i = 0U; i < MENU_VISIBLE_ROWS; ++i) {
-        uint8_t item = (uint8_t)(first + i);
-        if (item >= MENU_ITEM_COUNT) {
-            break;
-        }
-        draw_row_ex(item, item == g_selected, true);
+    for (uint8_t item = 0U; item < MENU_ITEM_COUNT; ++item) {
+        draw_row(item, item == g_selected, true);
     }
 }
 
@@ -241,54 +210,59 @@ static void draw_list_chrome(const char *title)
 static void draw_list_full(void)
 {
     draw_list_chrome(STR_MENU_TITLE);
-    draw_page_rows();
+    draw_list_rows();
 }
 
 static void advance_selection(void)
 {
     uint8_t old_item = g_selected;
     g_selected = (uint8_t)((g_selected + 1U) % MENU_ITEM_COUNT);
-    uint8_t new_page = (uint8_t)(g_selected / MENU_VISIBLE_ROWS);
-    if (new_page != g_page) {
-        g_page = new_page;
-        draw_page_rows();
+    draw_row(old_item, false, false);
+    draw_row(g_selected, true, false);
+}
+
+static uint8_t submenu_count(void)
+{
+    return (g_screen == SCREEN_MEASUREMENTS) ? MEASUREMENT_COUNT
+                                             : SETTING_ITEM_COUNT;
+}
+
+static void draw_sub_row(uint8_t slot, bool bg_cleared)
+{
+    if (g_screen == SCREEN_MEASUREMENTS) {
+        draw_menu_row(row_y(slot), kMeasurementItems[slot], 0,
+                      g_sub_sel == slot, bg_cleared);
     } else {
-        draw_row(old_item, false);
-        draw_row(g_selected, true);
+        draw_menu_row(row_y(slot), kSettingItems[slot],
+                      setting_value_text(slot), g_sub_sel == slot, bg_cleared);
     }
 }
 
-static void draw_measure_row(uint8_t slot, bool bg_cleared)
-{
-    draw_menu_row(row_y(slot), kMeasurementItems[slot], 0,
-                  g_sub_sel == slot, bg_cleared);
-}
-
-static void draw_measure_rows(void)
+static void draw_sub_rows(void)
 {
     lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);
-    draw_page_badge(0U, 1U);
-    for (uint8_t slot = 0U; slot < MEASUREMENT_COUNT; ++slot) {
-        draw_measure_row(slot, true);
+    uint8_t count = submenu_count();
+    for (uint8_t slot = 0U; slot < count; ++slot) {
+        draw_sub_row(slot, true);
     }
 }
 
-static void open_measurements(void)
+static void open_submenu(menu_screen_t screen, const char *title)
 {
-    g_screen = SCREEN_MEASUREMENTS;
+    g_screen = screen;
     g_sub_sel = 0U;
     g_nav_repeat = false;
     g_nav_repeat_ticks = 0U;
-    draw_title_only(STR_MENU_MEASUREMENTS);
-    draw_measure_rows();
+    draw_title_only(title);
+    draw_sub_rows();
 }
 
-static void advance_measure(void)
+static void advance_sub(void)
 {
     uint8_t old_slot = g_sub_sel;
-    g_sub_sel = (uint8_t)((g_sub_sel + 1U) % MEASUREMENT_COUNT);
-    draw_measure_row(old_slot, false);
-    draw_measure_row(g_sub_sel, false);
+    g_sub_sel = (uint8_t)((g_sub_sel + 1U) % submenu_count());
+    draw_sub_row(old_slot, false);
+    draw_sub_row(g_sub_sel, false);
 }
 
 static void advance_current(void)
@@ -296,16 +270,25 @@ static void advance_current(void)
     if (g_screen == SCREEN_LIST) {
         advance_selection();
     } else {
-        advance_measure();
+        advance_sub();
     }
 }
 
-static menu_result_t back_from_measurements(void)
+static menu_result_t back_to_tools(void)
 {
     g_screen = SCREEN_LIST;
     g_nav_repeat = false;
     draw_title_only(STR_MENU_TITLE);
-    draw_page_rows();
+    draw_list_rows();
+    return MENU_RESULT_CONTINUE;
+}
+
+static menu_result_t back_to_settings(void)
+{
+    g_screen = SCREEN_SETTINGS;
+    g_nav_repeat = false;
+    draw_list_chrome(STR_MENU_SETTINGS);
+    draw_sub_rows();
     return MENU_RESULT_CONTINUE;
 }
 
@@ -431,16 +414,40 @@ static void draw_about(void)
     text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
-void menu_open(void)
+static void open_list(uint8_t selected)
 {
-    g_selected = 0U;
-    g_page = 0U;
+    g_selected = selected;
     g_sub_sel = 0U;
     g_open_mode = (uint8_t)MANUAL_MODE_NONE;
     g_screen = SCREEN_LIST;
     g_nav_repeat = false;
     g_nav_repeat_ticks = 0U;
     draw_list_full();
+}
+
+void menu_open(void)
+{
+    open_list(0U);
+}
+
+void menu_reopen_pc(void)
+{
+    open_list(ITEM_PC_MODE);
+}
+
+void menu_reopen_measurement(uint8_t manual_mode)
+{
+    uint8_t slot = (manual_mode >= (uint8_t)MANUAL_MODE_CONTINUITY
+                    && manual_mode <= (uint8_t)MANUAL_MODE_DHT)
+                 ? (uint8_t)(manual_mode - (uint8_t)MANUAL_MODE_CONTINUITY) : 0U;
+    g_selected = ITEM_MEASUREMENTS;
+    g_sub_sel = slot;
+    g_open_mode = (uint8_t)MANUAL_MODE_NONE;
+    g_screen = SCREEN_MEASUREMENTS;
+    g_nav_repeat = false;
+    g_nav_repeat_ticks = 0U;
+    draw_list_chrome(STR_MENU_MEASUREMENTS);
+    draw_sub_rows();
 }
 
 void menu_flush_settings(void)
@@ -455,8 +462,8 @@ void menu_tick_5ms(void)
     if (!g_nav_repeat) {
         return;
     }
-    if ((g_screen != SCREEN_LIST && g_screen != SCREEN_MEASUREMENTS)
-        || !input_mode_pressed()) {
+    if ((g_screen != SCREEN_LIST && g_screen != SCREEN_MEASUREMENTS
+         && g_screen != SCREEN_SETTINGS) || !input_mode_pressed()) {
         g_nav_repeat = false;
         g_nav_repeat_ticks = 0U;
         return;
@@ -471,29 +478,40 @@ void menu_tick_5ms(void)
     }
 }
 
-static menu_result_t list_test_short(void)
+static void setting_test_short(void)
 {
-    switch (g_selected) {
-    case ITEM_MEASUREMENTS:
-        open_measurements();
-        break;
-    case ITEM_CONT_THRESH:
+    switch (g_sub_sel) {
+    case SETTING_THRESH:
         settings_step_continuity();
-        g_dirty = true;
-        draw_row(g_selected, true);
         break;
-    case ITEM_BUZZER:
+    case SETTING_BUZZER:
         settings_toggle_buzzer();
-        g_dirty = true;
-        draw_row(g_selected, true);
         if (settings_const()->buzzer_on != 0U) {
             lcr_beep_schedule(50U);
         }
         break;
-    case ITEM_AUTO_OFF:
+    case SETTING_AUTO_OFF:
         settings_step_auto_off();
-        g_dirty = true;
-        draw_row(g_selected, true);
+        break;
+    case SETTING_DEFAULTS:
+        g_screen = SCREEN_CONFIRM_RESET;
+        draw_confirm_reset();
+        return;
+    default:
+        return;
+    }
+    g_dirty = true;
+    draw_sub_row(g_sub_sel, true);
+}
+
+static menu_result_t list_test_short(void)
+{
+    switch (g_selected) {
+    case ITEM_MEASUREMENTS:
+        open_submenu(SCREEN_MEASUREMENTS, STR_MENU_MEASUREMENTS);
+        break;
+    case ITEM_SETTINGS:
+        open_submenu(SCREEN_SETTINGS, STR_MENU_SETTINGS);
         break;
     case ITEM_DIAGNOSTICS:
         g_screen = SCREEN_DIAGNOSTICS;
@@ -501,10 +519,6 @@ static menu_result_t list_test_short(void)
         break;
     case ITEM_PC_MODE:
         return MENU_RESULT_PC;
-    case ITEM_DEFAULTS:
-        g_screen = SCREEN_CONFIRM_RESET;
-        draw_confirm_reset();
-        break;
     case ITEM_ABOUT:
         g_screen = SCREEN_ABOUT;
         draw_about();
@@ -534,12 +548,16 @@ menu_result_t menu_handle_event(uint8_t event)
         if (g_screen == SCREEN_LIST) {
             return MENU_RESULT_EXIT;
         }
-        if (g_screen == SCREEN_MEASUREMENTS) {
-            return back_from_measurements();
+        if (g_screen == SCREEN_MEASUREMENTS || g_screen == SCREEN_SETTINGS) {
+            return back_to_tools();
+        }
+        if (g_screen == SCREEN_CONFIRM_RESET) {
+            return back_to_settings();
         }
         return back_to_list();
     }
-    if (g_screen == SCREEN_LIST || g_screen == SCREEN_MEASUREMENTS) {
+    if (g_screen == SCREEN_LIST || g_screen == SCREEN_MEASUREMENTS
+        || g_screen == SCREEN_SETTINGS) {
         if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {
             g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);
             g_nav_repeat_ticks = 0U;
@@ -561,14 +579,16 @@ menu_result_t menu_handle_event(uint8_t event)
             if (input_ir_switch_high()) {
                 return MENU_RESULT_EXIT;
             }
-            g_open_mode = kManualModes[g_sub_sel];
+            g_open_mode = (uint8_t)(g_sub_sel + (uint8_t)MANUAL_MODE_CONTINUITY);
             return MENU_RESULT_OPEN;
         }
         return MENU_RESULT_CONTINUE;
     }
-    /* ZENER long in other detail pages acts as Back to the list. */
-    if (event == INPUT_EVENT_MODE_LONG) {
-        return back_to_list();
+    if (g_screen == SCREEN_SETTINGS) {
+        if (event == INPUT_EVENT_TEST_SHORT) {
+            setting_test_short();
+        }
+        return MENU_RESULT_CONTINUE;
     }
     if (g_screen == SCREEN_CONFIRM_RESET) {
         if (event == INPUT_EVENT_TEST_SHORT) { /* OK = yes, wipe user data */
@@ -577,10 +597,14 @@ menu_result_t menu_handle_event(uint8_t event)
             g_dirty = false;
             return MENU_RESULT_RECALIBRATE;
         }
-        if (event == INPUT_EVENT_MODE_SHORT) { /* back = no */
-            return back_to_list();
+        if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {
+            return back_to_settings(); /* back = no */
         }
         return MENU_RESULT_CONTINUE;
+    }
+    /* Diagnostics and about detail pages: ZENER long backs out to the list. */
+    if (event == INPUT_EVENT_MODE_LONG) {
+        return back_to_list();
     }
     /* Diagnostics and about detail pages: OK or back returns. */
     if (event == INPUT_EVENT_TEST_SHORT || event == INPUT_EVENT_MODE_SHORT) {

@@ -78,7 +78,7 @@ show actual firmware output, not simulated screenshots.
 | :---: | :---: |
 | <img src="docs/images/mosfet.webp" alt="P-channel MOSFET identification on OpenLCR" width="360"> | <img src="docs/images/dht22-sensor.webp" alt="DHT22 sensor module connected to the tester" width="360"> |
 | P-channel MOSFET measurement | DHT22 module in the tester socket |
-| <img src="docs/images/measurements-menu.webp" alt="Measurements menu showing Continuity, Live R, DHT and Potentiometer" width="360"> | <img src="docs/images/dht22-reading.webp" alt="DHT22 display showing humidity and temperature" width="360"> |
+| <img src="docs/images/measurements-menu.webp" alt="Measurements menu" width="360"> | <img src="docs/images/dht22-reading.webp" alt="DHT22 display showing humidity and temperature" width="360"> |
 | Manual measurement modes | Live temperature and humidity |
 
 [More device photos, diagnostics and the first custom firmware milestone →](docs/gallery.md)
@@ -206,7 +206,7 @@ Keep **all three sockets empty** and let the tester settle:
   `Keep sockets open`, then `Calibrating...`, then `Done` or `Failed`.
 - Let the open-socket check finish to save a fresh calibration.
 - Reflashing erases the persistence page and reruns calibration on first boot.
-- To recalibrate later, use **Tools → Restore defaults** and confirm; this
+- To recalibrate later, use **Tools → Settings → Restore defaults** and confirm; this
   erases the persistence page, resets settings and restarts calibration.
 - Settings and calibration live in the same flash record; every reflash erases
   them again.
@@ -280,12 +280,12 @@ component mode (low) or IR mode (high).
 | Zener Diode mode | In idle, short-press **MODE/ZENER** to toggle Zener mode, then press **TEST** to measure `Vz`. |
 | Open Tools | Hold **MODE/ZENER** for about 1 second while idle. |
 | Move in menus | **ZENER/MODE** selects the next item; hold it to scroll. **TEST** = OK / open / toggle. |
-| Back / exit | **Long TEST** backs out one level; on the Tools list it returns home; at home it powers off. |
-| Manual modes | **Tools → Measurements** opens Continuity, Live R, DHT, or Potentiometer. **TEST** toggles Hold/Resume; **long MODE/ZENER** opens Tools and stops the function. |
+| Back / exit | **Long TEST** goes up one level: manual functions reopen **Tools → Measurements** with the function selected, IR Info/History return to the waveform, and menus move to their parent page; the Tools list returns home. On component home, Zener, or the IR waveform it powers off. |
+| Manual modes | **Tools → Measurements** opens Continuity, Live R, Potentiometer, or DHT. **TEST** toggles Hold/Resume; **long TEST** stops the function and returns to Measurements with it selected; **long MODE/ZENER** opens Tools and stops it. |
 | IR mode | Flip the side switch to IR. Short **MODE/ZENER** cycles waveform → IR Info → IR History. Short **TEST** on IR History clears history. |
 
-Tools includes **Measurements**, **PC Mode**, Threshold, Buzzer, Auto-off,
-**Diagnostics**, **Restore defaults**, and **About**. Restore defaults erases
+Tools includes **Measurements**, **PC Mode**, **Diagnostics**, **Settings**
+(`Threshold`, `Buzzer`, `Auto-off`, `Restore defaults`), and **About**. Restore defaults erases
 the persistence page (settings and calibration) and restarts first-boot
 calibration.
 
@@ -303,7 +303,8 @@ PC Mode is never automatic and standalone serial is silent. Enter it from
    snapshots/history, diagnostics (including read-only calibration state),
    settings read/write and bounded raw diagnostic engine chunks.
 4. Leave PC Mode with `SESSION_END`, or hold **TEST** for about 1.5 seconds.
-   Long TEST returns to standalone idle instead of powering off.
+   Either path returns to the Tools menu with **PC Mode** selected instead of
+   powering off.
 
 While PC Mode is active, normal standalone button handling, LCD updates, beeps,
 auto-off and low-battery supervision are paused, and USART1 is enabled only for

@@ -134,7 +134,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                         b"s power off in", b"Backlight", b"Continuity thresh",
                         b"Not available yet", b"Waiting..."):
                 self.assertNotIn(old, raw)
-            for item in (b"Tools", b"Measurements", b"Continuity", b"Threshold",
+            for item in (b"Tools", b"Measurements", b"Settings", b"Continuity", b"Threshold",
                          b"Buzzer", b"Auto-off",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
@@ -362,8 +362,8 @@ class CFirmwareBuildTests(unittest.TestCase):
         manual = src("manual.c").read_text(encoding="utf-8")
         calibration = src("calibration.c").read_text(encoding="utf-8")
         dht = src("dht.c").read_text(encoding="utf-8")
-        for item in ("STR_MENU_MEASUREMENTS", "STR_MANUAL_THRESH", "STR_CONTINUITY",
-                     "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
+        for item in ("STR_MENU_MEASUREMENTS", "STR_MENU_SETTINGS", "STR_MANUAL_THRESH",
+                     "STR_CONTINUITY", "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
                      "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT",
                      "STR_CONFIRM_RESET",
                      "STR_DIAG_SCALE", "STR_ABOUT_AUTHOR", "STR_ABOUT_GITHUB",
@@ -381,8 +381,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertEqual(
             re.findall(r"\bITEM_[A-Z_]+\b", enum_block),
             ["ITEM_MEASUREMENTS", "ITEM_PC_MODE",
-             "ITEM_CONT_THRESH", "ITEM_BUZZER", "ITEM_AUTO_OFF",
-             "ITEM_DIAGNOSTICS", "ITEM_DEFAULTS", "ITEM_ABOUT", "ITEM_COUNT"],
+             "ITEM_DIAGNOSTICS", "ITEM_SETTINGS", "ITEM_ABOUT", "ITEM_COUNT"],
         )
         items_block = menu.split(
             "static const char *const kMenuItems[ITEM_COUNT] = {", 1
@@ -390,24 +389,58 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertEqual(
             re.findall(r"STR_[A-Z0-9_]+", items_block),
             ["STR_MENU_MEASUREMENTS", "STR_PC_MODE",
-             "STR_MANUAL_THRESH", "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
-             "STR_MENU_DIAGNOSTICS", "STR_MENU_DEFAULTS", "STR_MENU_ABOUT"],
+             "STR_MENU_DIAGNOSTICS", "STR_MENU_SETTINGS", "STR_MENU_ABOUT"],
         )
-        self.assertIn("g_open_mode = kManualModes[g_sub_sel];", menu)
+        settings_enum = menu.split(
+            "/* Settings submenu order; must match kSettingItems[]. */", 1
+        )[1].split("};", 1)[0]
+        self.assertEqual(
+            re.findall(r"\bSETTING_[A-Z_]+\b", settings_enum),
+            ["SETTING_THRESH", "SETTING_BUZZER", "SETTING_AUTO_OFF",
+             "SETTING_DEFAULTS", "SETTING_COUNT"],
+        )
+        settings_block = menu.split(
+            "static const char *const kSettingItems[SETTING_COUNT] = {", 1
+        )[1].split("};", 1)[0]
+        self.assertEqual(
+            re.findall(r"STR_[A-Z0-9_]+", settings_block),
+            ["STR_MANUAL_THRESH", "STR_MENU_BUZZER", "STR_MENU_AUTO_OFF",
+             "STR_MENU_DEFAULTS"],
+        )
+        measurement_block = menu.split(
+            "static const char *const kMeasurementItems[MEASUREMENT_COUNT] = {", 1
+        )[1].split("};", 1)[0]
+        self.assertEqual(
+            re.findall(r"STR_[A-Z0-9_]+", measurement_block),
+            ["STR_CONTINUITY", "STR_TEST_LIVER", "STR_POT_TITLE", "STR_TEST_DHT"],
+        )
+        self.assertIn(
+            '_Static_assert((uint8_t)MANUAL_MODE_CONTINUITY == 1U\n'
+            '               && (uint8_t)MANUAL_MODE_DHT == MEASUREMENT_COUNT,\n'
+            '               "measurement menu order must match manual_mode_t");',
+            menu,
+        )
+        self.assertIn(
+            "g_open_mode = (uint8_t)(g_sub_sel + (uint8_t)MANUAL_MODE_CONTINUITY);",
+            menu,
+        )
+        self.assertNotIn("kManualModes", menu)
         self.assertIn("if (input_ir_switch_high()) {\n                return MENU_RESULT_EXIT;", menu)
-        self.assertIn("draw_title_only(STR_MENU_MEASUREMENTS);", menu)
-        self.assertIn("draw_title_only(STR_MENU_TITLE);\n    draw_page_rows();", menu)
+        self.assertIn("open_submenu(SCREEN_MEASUREMENTS, STR_MENU_MEASUREMENTS);", menu)
+        self.assertIn("open_submenu(SCREEN_SETTINGS, STR_MENU_SETTINGS);", menu)
+        self.assertIn("draw_title_only(STR_MENU_TITLE);\n    draw_list_rows();", menu)
         self.assertNotIn("STR_MENU_EXTRAS", menu + menu_h)
-        self.assertNotIn("STR_ON", menu)
         for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
                    "settings_reset_defaults", "storage_save_all",
                    "MENU_RESULT_OPEN",
-                   "menu_open_mode", "draw_page_rows", "format_iso_date",
+                   "menu_open_mode", "draw_list_rows", "format_iso_date",
                    "menu_tick_5ms", "g_nav_repeat", "draw_battery_icon",
-                   "kManualModes[4]", "kMeasurementItems[4]",
-                   "SCREEN_MEASUREMENTS", "ITEM_MEASUREMENTS", "g_sub_sel",
-                   "draw_title_only", "open_measurements", "advance_current"):
+                   "kMeasurementItems[MEASUREMENT_COUNT]",
+                   "SCREEN_MEASUREMENTS", "SCREEN_SETTINGS", "ITEM_MEASUREMENTS",
+                   "ITEM_SETTINGS", "g_sub_sel", "draw_title_only",
+                   "open_submenu", "setting_test_short", "back_to_settings",
+                   "advance_current", "submenu_count"):
             self.assertIn(fn, menu + menu_h)
         for gone in ("SCREEN_EXTRAS", "ITEM_EXTRAS", "kModeChoices",
                      "kModeValues", "draw_choice_detail", "draw_choice_rows",
@@ -557,7 +590,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("g_beep_mode", board)
         self.assertNotIn("buzzer_schedule_internal", board)
         # Mapping: ZENER/MODE short/long = next/scroll; TEST short = OK;
-        # long TEST backs out of detail pages and exits to home from the list.
+        # long TEST is Back up one level; power-off only on top-level screens.
         self.assertIn("if (event == INPUT_EVENT_MODE_SHORT || event == INPUT_EVENT_MODE_LONG) {", menu)
         self.assertIn("g_nav_repeat = (event == INPUT_EVENT_MODE_LONG);", menu)
         self.assertIn("static menu_result_t list_test_short(void)\n{\n    switch (g_selected) {\n    case ITEM_MEASUREMENTS:", menu)
@@ -573,13 +606,30 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("handle_ir_calibration", main)
         self.assertNotIn("cal_request", main)
         self.assertNotIn("GPIOB_BSRR", measure)
-        self.assertIn("if (event == INPUT_EVENT_TEST_LONG && g_menu_active == 0U) {\n            menu_flush_settings();\n            power_off_long_press();\n        }", main)
+        self.assertIn("if (event == INPUT_EVENT_TEST_LONG && g_menu_active == 0U) {\n            long_test_back();\n            continue;\n        }", main)
+        self.assertIn("static void long_test_back(void)", main)
+        self.assertIn("if (manual_mode_active()) {\n        uint8_t mode = manual_active_mode();\n        enter_menu_measurement(mode);\n        return;\n    }", main)
+        self.assertIn("if (!zener_enabled() && input_ir_switch_high()\n        && g_ir_screen != IR_SCREEN_WAVE) {", main)
+        self.assertIn("g_ir_screen = IR_SCREEN_WAVE;\n        draw_ir_current_page(true);", main)
+        self.assertIn("menu_flush_settings();\n    power_off_long_press();", main)
+        self.assertIn("menu_reopen_pc();", main + menu + menu_h)
+        self.assertIn("g_menu_active = 1U;\n    menu_reopen_pc();", main)
+        self.assertIn("menu_reopen_measurement(mode);", main + menu + menu_h)
+        self.assertIn("void menu_reopen_pc(void)", menu)
+        self.assertIn("void menu_reopen_measurement(uint8_t manual_mode)", menu)
+        self.assertIn("uint8_t manual_active_mode(void)", manual + header("manual.h").read_text(encoding="utf-8"))
         self.assertNotIn("OPENLCR_FEATURE_MENU", main)
         self.assertNotIn("OPENLCR_FEATURE_TEST_BEEP", header("config.h").read_text(encoding="utf-8") + board)
         self.assertIn("if (event == INPUT_EVENT_TEST_LONG) {\n        if (g_screen == SCREEN_LIST) {\n            return MENU_RESULT_EXIT;", menu)
+        self.assertIn("if (g_screen == SCREEN_CONFIRM_RESET) {\n            return back_to_settings();\n        }", menu)
         self.assertIn("return (event == INPUT_EVENT_TEST_SHORT) ? list_test_short()", menu)
         self.assertIn("lcr_lcd_fill_rect(0U, 21U, 128U, 90U, MENU_BG);", menu)
-        self.assertIn("g_page = new_page;\n        draw_page_rows();", menu)
+        self.assertIn("draw_row(old_item, false, false);\n    draw_row(g_selected, true, false);", menu)
+        self.assertNotIn("g_page", menu)
+        self.assertNotIn("MENU_PAGES", menu)
+        self.assertNotIn("draw_page_badge", menu)
+        self.assertNotIn("MENU_VISIBLE_ROWS", menu)
+        self.assertNotIn("draw_page_rows", menu)
         # Buzzer: PB8 AF5 via GPIOB_AFRH + TIM8 MOE/BDTR bit15.
         self.assertIn("GPIOB_AFRH", regs)
         self.assertIn("TIM8_BDTR", regs)

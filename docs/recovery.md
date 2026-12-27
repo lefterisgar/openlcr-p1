@@ -97,7 +97,7 @@ open-socket calibration flow:
 2. The device waits for three consecutive open-socket readings, then shows
    `Calibrating...` followed by `Done` on success or `Failed` (defaults saved)
    on failure.
-3. To recalibrate later, open **Tools → Restore defaults** and press **TEST**
+3. To recalibrate later, open **Tools → Settings → Restore defaults** and press **TEST**
    to confirm (`Reset all data?`). This erases the persistence page, resets
    settings to defaults and restarts the first-boot calibration flow. A failed
    calibration falls back to defaults. Reflashing also erases the page and

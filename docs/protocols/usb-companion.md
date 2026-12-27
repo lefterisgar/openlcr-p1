@@ -96,10 +96,11 @@ the separate stock bootloader path documented in
    manual functions, DHT, IR, settings, diagnostics and raw snapshots.
 5. Leaving PC mode happens when the host sends `SESSION_END` (the device sends
    the OK response first) or the user holds the TEST button long enough to
-   exit. Long TEST here exits to standalone idle rather than powering off.
-   Cleanup sends the OK response, waits for UART TX complete, disables USART1
-   and IRQ28, restores PA9/PA10 inputs, stops manual/IR/Zener output, releases
-   probes/frontend and restores standalone idle behavior.
+   exit. Either path returns to the Tools menu with the PC Mode row selected,
+   rather than powering off. Cleanup sends the OK response, waits for UART TX
+   complete, disables USART1 and IRQ28, restores PA9/PA10 inputs, stops
+   manual/IR/Zener output, releases probes/frontend and restores standalone
+   idle behavior underneath the menu.
 6. A UART disconnect or CH341 re-enumeration does **not** leave PC mode. The
    host reopens the port and sends `HELLO` again; active function and result
    state are preserved. Long TEST always remains the local escape.
@@ -120,7 +121,8 @@ not produce busy rejections, and a full ring silently drops bytes. There is no
 cancellation path, no `BUSY` progress state and no server-side `SEQ`
 deduplication; TEST never aborts the acquisition. Hosts must keep one request
 in flight, allow a generous timeout for these blocking calls and never blindly
-retry them; long TEST exits PC mode only once the loop services buttons.
+retry them; long TEST exits PC mode back to Tools only once the loop services
+buttons.
 See [Transport and frame format](#transport-and-frame-format) below.
 
 ## Transport and frame format
