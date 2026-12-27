@@ -2,12 +2,8 @@
 
 uint32_t udivmod32(uint32_t dividend, uint32_t divisor, uint32_t *remainder)
 {
-    if (divisor == 0UL) {
-        if (remainder != 0) {
-            *remainder = 0;
-        }
-        return 0;
-    }
+    /* Stock has no zero-divisor shortcut: divisor 0 gives quotient
+       0xFFFFFFFF and leaves the dividend as the remainder. */
     uint32_t quotient = 0;
     uint32_t rem = 0;
     for (uint32_t bit = 32UL; bit-- > 0UL;) {

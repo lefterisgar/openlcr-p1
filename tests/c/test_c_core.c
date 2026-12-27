@@ -357,6 +357,12 @@ int main(void)
     /* Freestanding 32/64-bit math helpers used by the full measurement engine. */
     check(udiv32(123456789UL, 1000UL) == 123456UL, "udiv32");
     check(urem32(123456789UL, 1000UL) == 789UL, "urem32");
+    uint32_t div_rem = 0U;
+    check(udivmod32(0x80000001UL, 0UL, &div_rem) == 0xFFFFFFFFUL,
+          "udivmod32 divisor 0 quotient");
+    check(div_rem == 0x80000001UL, "udivmod32 divisor 0 remainder");
+    check(udiv32(123456789UL, 0UL) == 0xFFFFFFFFUL, "udiv32 divisor 0");
+    check(urem32(123456789UL, 0UL) == 123456789UL, "urem32 divisor 0");
     check(lmul64(0x12345678ULL, 0x9abcdef0ULL) == 0x12345678ULL * 0x9abcdef0ULL, "lmul64");
     check(udiv64_32(0x123456789abcULL, 1000000UL) == (uint32_t)(0x123456789abcULL / 1000000ULL),
           "udiv64_32");

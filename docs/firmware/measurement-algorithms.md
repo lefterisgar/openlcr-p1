@@ -122,6 +122,12 @@ the static acquisition analysis. Highlights:
   writes and increments `0x20000754` fields before its 244/977/733
   checks; all successful/terminal paths end in state `6` except the
   early `0x08008E44` return that configures `0x200` without a state write.
+- The stock divide helper has no zero-divisor shortcut:
+  `udivmod32(x, 0, &rem)` returns `0xFFFFFFFF` and sets `rem = x` (so
+  `udiv32(x, 0)` returns `0xFFFFFFFF`). The ratio stage inherits this, so
+  a zero sample denominator sets `ratio12`/`ratio8` to the maximum and
+  continues instead of taking the prior-class rejection branch; the NPN
+  fallback depends on this behavior.
 - Path A (`0x08004E5C`) requires state `1`. The first block writes
   `0x20000754` with class `5`, flags `0x68`/`0x62`, and divisor `7120`
   (`0x1BD0`); the second block writes `0x20000770` with flags `0x58`/
