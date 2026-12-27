@@ -175,8 +175,8 @@ Non-ASCII/UTF-8 text is not supported.
   (release/MODE_REL stops).
   TEST short = OK/edit/open, ZENER short = next; long TEST goes up one level
   (Measurements/Settings and detail pages return to Tools, Confirm reset
-  returns to Settings), while on the Tools list it leaves to home. Detail
-  hints remain `TEST:OK ZENER:Back`, `TEST:Yes ZENER:No`. Flipping
+  returns to Settings), while on the Tools list it leaves to home. Detail and
+  confirm screens use the shared `TEST:OK ZENER:Back` hint. Flipping
   the PC14 switch while Tools is open saves and exits directly into that mode;
   selecting a manual function while PC14 is already high also exits straight
   to IR instead of briefly starting it. While a manual function is active,

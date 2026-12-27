@@ -336,7 +336,7 @@ static void draw_confirm_reset(void)
     screen_begin();
     ui_draw_header(STR_MENU_DEFAULTS);
     ui_draw_text_centered(50U, STR_CONFIRM_RESET, MENU_FG);
-    ui_draw_text_centered(114U, STR_HINT_NO_YES, MENU_FG);
+    ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);
 }
 
 /* Convert the compiler __DATE__ format ("Mmm dd yyyy") to ISO "yyyy-mm-dd".

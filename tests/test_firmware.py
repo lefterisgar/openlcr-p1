@@ -132,14 +132,13 @@ class CFirmwareBuildTests(unittest.TestCase):
                         b"Thyristor(one way)", b"Two diode", b"Two Resistance",
                         b"Test-In-Process", b"Please pull out", b"short connector",
                         b"s power off in", b"Backlight", b"Continuity thresh",
-                        b"Not available yet", b"Waiting..."):
+                        b"Not available yet", b"Waiting...", b"TEST:Yes ZENER:No"):
                 self.assertNotIn(old, raw)
             for item in (b"Tools", b"Measurements", b"Settings", b"Continuity", b"Threshold",
                          b"Buzzer", b"Auto-off",
                          b"Diagnostics", b"Restore defaults", b"About",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
-                         b"Reset all data?",
-                         b"TEST:Yes ZENER:No", b"Scale:", b"T21:", b"T20:",
+                         b"Reset all data?", b"Scale:", b"T21:", b"T20:",
                          b"T10:", b"30s", b"60s", b"120s", b"300s",
                          b"Off", b"On", b"Built:"):
                 self.assertIn(item, raw)
@@ -232,7 +231,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('#define STR_MENU_HINT "TEST:OK ZENER:Next"', strings)
         self.assertIn('#define STR_DETAIL_HINT "TEST:OK ZENER:Back"', strings)
         self.assertNotIn("STR_CAL_HINT", strings)
-        self.assertIn('#define STR_HINT_NO_YES "TEST:Yes ZENER:No"', strings)
+        self.assertNotIn("STR_HINT_NO_YES", strings)
         self.assertIn('#define STR_CONFIRM_RESET "Reset all data?"', strings)
         self.assertIn('#define STR_IR_DECODE_FAILED "Decode failed"', strings)
         self.assertIn('#define STR_IR_RC6 "RC6"', strings)
@@ -436,6 +435,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("ui_draw_text_centered(4U, title, MENU_FG);", menu)
         self.assertIn("ui_draw_text_centered(114U, STR_DETAIL_HINT, MENU_FG);", menu)
         self.assertNotIn("draw_title_divider", menu)
+        self.assertNotIn("STR_HINT_NO_YES", menu)
         self.assertNotIn("STR_MENU_EXTRAS", menu + menu_h)
         for fn in ("settings_toggle_buzzer",
                    "settings_step_auto_off", "settings_step_continuity",
