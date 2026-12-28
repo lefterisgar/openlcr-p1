@@ -24,7 +24,7 @@ that `.data` is empty because the raw binary has no separate RAM load segment.
 | --- | --- |
 | `include/config.h` | Version components and derived version string, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `include/board/`, `src/board/` | N32G032 register map/board clocks, power, inputs, ADC, probe, timing and ST7735 LCD. |
-| `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes and DHT11/DHT22. |
+| `include/measure/`, `src/measure/` | Stock-order measurement/classification, calibration, inductance tables, manual modes, DHT11/DHT22 and Dallas 1-Wire. |
 | `include/storage/`, `src/storage/` | Settings validation and final-page flash persistence. |
 | `include/ui/`, `src/ui/` | Centralized English `STR_*` macros (`ui_strings.h`), ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `include/ir/`, `src/ir/` | PC14 IR switch, IR capture, multi-protocol decode, NEC decoder and IR Info screens. |
@@ -119,11 +119,11 @@ each reflash and calibration runs once on first boot.
   long ZENER = continuous next while held; long TEST goes up one level
   (submenus/detail pages to Tools, Confirm reset to Settings, Tools list to
   home). The top-level Tools list fits on one screen: Measurements (transient manual
-  functions Continuity, Live R, Potentiometer, DHT), PC Mode, Diagnostics,
+  functions Continuity, Live R, Potentiometer, DHT, 1-Wire), PC Mode, Diagnostics,
   Settings (Threshold, Buzzer, Auto-off, Restore defaults) and About. Restore
   defaults erases the persistence page, resets settings and re-enters
   first-boot calibration. Short MODE/ZENER toggles the Info page only for
-  Potentiometer and DHT; Continuity/Live R ignore it. Short MODE/ZENER never
+  Potentiometer, DHT and 1-Wire; Continuity/Live R ignore it. Short MODE/ZENER never
   enters Zener mode while a manual function is active. Long TEST on any
   manual function (main or Info page) stops it and reopens Tools ->
   Measurements with that function selected; long TEST in IR Info/History

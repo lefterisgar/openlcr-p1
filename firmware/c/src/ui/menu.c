@@ -1,11 +1,11 @@
 /* Tools overlay: Measurements and Settings submenus, PC Mode, diagnostics
- * and about. The four transient manual functions (Continuity, Live R,
- * Potentiometer and DHT) live in the Measurements submenu; Threshold, Buzzer,
- * Auto-off and Restore defaults live in the Settings submenu. They have no
- * On/Off state and are never stored in settings.
+ * and about. The five transient manual functions (Continuity, Live R,
+ * Potentiometer, DHT and 1-Wire) live in the Measurements submenu; Threshold,
+ * Buzzer, Auto-off and Restore defaults live in the Settings submenu. They
+ * have no On/Off state and are never stored in settings.
  *
- * Layout is one six-row Tools list plus the four-row Measurements and
- * Settings submenus. Moving within the list or a submenu repaints only the
+ * Layout is one six-row Tools list plus the five-row Measurements and
+ * four-row Settings submenus. Moving within the list or a submenu repaints only the
  * two affected rows. Tools <-> submenu and detail/confirm transitions repaint
  * only the title/body, leaving the divider untouched and patching just the
  * Next/Back footer suffix when it changes. A full clear is used only when
@@ -72,12 +72,13 @@ static const char *const kMenuItems[ITEM_COUNT] = {
     STR_MENU_ABOUT,
 };
 
-#define MEASUREMENT_COUNT 4U
+#define MEASUREMENT_COUNT 5U
 static const char *const kMeasurementItems[MEASUREMENT_COUNT] = {
-    STR_CONTINUITY, STR_TEST_LIVER, STR_POT_TITLE, STR_TEST_DHT
+    STR_CONTINUITY, STR_TEST_LIVER, STR_POT_TITLE, STR_TEST_DHT,
+    STR_TEST_ONEWIRE
 };
 _Static_assert((uint8_t)MANUAL_MODE_CONTINUITY == 1U
-               && (uint8_t)MANUAL_MODE_DHT == MEASUREMENT_COUNT,
+               && (uint8_t)MANUAL_MODE_ONEWIRE == MEASUREMENT_COUNT,
                "measurement menu order must match manual_mode_t");
 
 /* Settings submenu order; must match kSettingItems[]. */
@@ -462,7 +463,7 @@ void menu_reopen_pc(void)
 void menu_reopen_measurement(uint8_t manual_mode)
 {
     uint8_t slot = (manual_mode >= (uint8_t)MANUAL_MODE_CONTINUITY
-                    && manual_mode <= (uint8_t)MANUAL_MODE_DHT)
+                    && manual_mode <= (uint8_t)MANUAL_MODE_ONEWIRE)
                  ? (uint8_t)(manual_mode - (uint8_t)MANUAL_MODE_CONTINUITY) : 0U;
     g_selected = ITEM_MEASUREMENTS;
     g_sub_sel = slot;

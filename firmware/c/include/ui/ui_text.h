@@ -23,4 +23,10 @@ void ui_text_copy(char *dst, const char *src, uint8_t cap);
  * total characters, and update *length. */
 void ui_text_append(char *dst, uint8_t *length, const char *src, uint8_t limit);
 
+/* Format count bytes as 2*count uppercase hex digits plus NUL; returns length. */
+uint8_t ui_format_hex(char *dst, const uint8_t *data, uint8_t count);
+
+/* Append 4 uppercase hex digits of value to out[*n], updating *n. */
+void ui_append_hex4(char *out, uint8_t *n, uint16_t value);
+
 #endif /* OPENLCR_C_UI_TEXT_H */

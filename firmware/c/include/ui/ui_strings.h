@@ -115,6 +115,7 @@
 #define STR_IR_DECODE_FAILED "Decode failed"
 #define STR_TEST_LIVER "Live R"
 #define STR_TEST_DHT "DHT"
+#define STR_TEST_ONEWIRE "1-Wire"
 #define STR_TEST_DHT11 "DHT11"
 #define STR_TEST_DHT22 "DHT22"
 #define STR_CONT_5 "5 " STR_UNIT_OHM
@@ -148,6 +149,7 @@
 #define STR_STATUS_ERR "ERR"
 #define STR_DHT_INFO_TITLE "DHT Info"
 #define STR_DHT_TYPE_LABEL "Type:"
+#define STR_DHT_SERIAL_LABEL "Serial:"
 #define STR_DHT_PINS_LABEL "Pins:"
 #define STR_DHT_RAW_LABEL "Raw:"
 #define STR_DHT_CHECK_LABEL "Check:"

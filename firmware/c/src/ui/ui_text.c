@@ -69,3 +69,25 @@ void ui_text_append(char *dst, uint8_t *length, const char *src, uint8_t limit)
     dst[n] = '\0';
     *length = n;
 }
+
+uint8_t ui_format_hex(char *dst, const uint8_t *data, uint8_t count)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    uint8_t n = 0U;
+    for (uint8_t i = 0U; i < count; ++i) {
+        uint8_t b = data[i];
+        dst[n++] = hex[b >> 4];
+        dst[n++] = hex[b & 0x0fU];
+    }
+    dst[n] = '\0';
+    return n;
+}
+
+void ui_append_hex4(char *out, uint8_t *n, uint16_t value)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    out[(*n)++] = hex[(value >> 12) & 0x0fU];
+    out[(*n)++] = hex[(value >> 8) & 0x0fU];
+    out[(*n)++] = hex[(value >> 4) & 0x0fU];
+    out[(*n)++] = hex[value & 0x0fU];
+}

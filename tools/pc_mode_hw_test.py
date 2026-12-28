@@ -166,7 +166,7 @@ ST = {
     'OK':0x00,'BAD_PAYLOAD':0x01,'UNSUPPORTED_CMD':0x02,'BAD_ARG':0x03,
     'BAD_STATE':0x04,'NO_DATA':0x06,'VERSION_UNSUPPORTED':0x07,
 }
-FN = {'NONE':0,'COMPONENT':1,'ZENER':2,'CONTINUITY':3,'LIVE_R':4,'POT':5,'DHT':6,'IR':7}
+FN = {'NONE':0,'COMPONENT':1,'ZENER':2,'CONTINUITY':3,'LIVE_R':4,'POT':5,'DHT':6,'IR':7,'ONEWIRE':8}
 KIND_NAMES = ['UNKNOWN','INDUCTOR','RESISTANCE','DUAL_RESISTANCE','DIODE','DUAL_DIODE',
               'NPN','PNP','JFET_N','JFET_P','MOSFET_N','MOSFET_P','IGBT_N','IGBT_P',
               'SCR','TRIAC','CAPACITOR','ZENER']
@@ -231,8 +231,8 @@ def main():
            f'HELLO protocol major=2 firmware={fw_version[0]}.{fw_version[1]}.{fw_version[2]}')
         ok(r[9] == 64, 'HELLO max_payload=64')
         caps = struct.unpack_from('<I', r, 10)[0]
-        ok((caps & 0x000007FF) == 0x000007FF,
-           f'HELLO baseline capabilities present={caps:#010x}')
+        ok((caps & 0x000087FF) == 0x000087FF,
+           f'HELLO baseline + 1-Wire capabilities present={caps:#010x}')
         layout, engine_size = struct.unpack_from('<HH', r, 14)
         ok(layout == 1 and engine_size == 236,
            f'HELLO engine_layout={layout} engine_size={engine_size}')
@@ -330,8 +330,15 @@ def main():
         # Function control initial state
         expect_status(link.request(C['RESULT_GET']), ST['NO_DATA'], 'RESULT_GET before acquisition')
         expect_status(link.request(C['FUNCTION_START'], b'\x00'), ST['BAD_ARG'], 'FUNCTION_START fn=0')
-        expect_status(link.request(C['FUNCTION_START'], b'\x08'), ST['BAD_ARG'], 'FUNCTION_START fn=8')
+        expect_status(link.request(C['FUNCTION_START'], b'\x09'), ST['BAD_ARG'], 'FUNCTION_START fn=9')
         expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP idle')
+        expect_status(link.request(C['FUNCTION_START'], bytes([FN['ONEWIRE']])), ST['OK'], 'FUNCTION_START ONEWIRE', 1)
+        ok(get_status(link)['fn'] == FN['ONEWIRE'], 'STATUS function=ONEWIRE')
+        m = manual_get(link)
+        expect_status(m, ST['OK'], 'MANUAL_GET ONEWIRE detecting', 32)
+        ok((m[1] & 0x01) != 0 and m[2] == 0, 'MANUAL_GET ONEWIRE detecting/family=0')
+        ok(m[24:32] == bytes(8), 'MANUAL_GET ONEWIRE detecting ROM zero')
+        expect_status(link.request(C['FUNCTION_STOP']), ST['OK'], 'FUNCTION_STOP ONEWIRE', 1)
 
         # COMPONENT acquisition (open sockets)
         t0=time.monotonic()

@@ -1,13 +1,15 @@
-/* Bit-banged DHT11/DHT22 reader on socket pins 1/2/3.
+/* Bit-banged DHT11/DHT22 and Dallas 1-Wire readers on socket pins 1/2/3.
  *
  * Each socket role has two drive pins and one sense pin:
  *   role 0 (pin 1): drive A PA4,  drive B PA5,  sense PA1
  *   role 1 (pin 2): drive A PA7,  drive B PB1,  sense PA3
  *   role 2 (pin 3): drive A PB2,  drive B PB10, sense PA6
- * The pinout is selected at runtime because 3-pin DHT modules use different
- * VDD/DATA/GND orders; manual.c autodetects it across the six permutations.
+ * The pinout is selected at runtime because 3-pin DHT and 1-Wire modules use
+ * different VDD/DATA/GND orders; manual.c autodetects it across the six
+ * permutations. Dallas 1-Wire shares the same frontend and SysTick helpers.
  */
 #include "dht.h"
+#include "onewire.h"
 
 #include "board.h"
 #include "probe.h"
@@ -32,6 +34,20 @@ static uint8_t g_active;
 static bool data_high(void)
 {
     return (GPIOA_IDR & kSenseMask[g_data_role]) != 0UL;
+}
+
+static void data_drive_low(void)
+{
+    probe_drive(kProbeDriveA[g_data_role], false);
+    probe_drive(kProbeDriveB[g_data_role], false);
+    probe_drive(kProbeSense[g_data_role], false);
+}
+
+static void data_release(void)
+{
+    probe_configure_input_float(kProbeSense[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveA[g_data_role]);
+    probe_configure_input_pullup(kProbeDriveB[g_data_role]);
 }
 
 /* Free-running SysTick at HCLK/8 (48 MHz / 8 = 6 MHz -> 6 ticks/us).  Only
@@ -102,9 +118,7 @@ bool dht_power_on(const dht_pinout_t *pinout)
     /* Release DATA: keep the ADC sense pin floating (no internal pull-up, so
      * it cannot fight the sensor pulling low through the frontend resistor)
      * and use the two drive pins as weak internal pull-ups instead. */
-    probe_configure_input_float(kProbeSense[g_data_role]);
-    probe_configure_input_pullup(kProbeDriveA[g_data_role]);
-    probe_configure_input_pullup(kProbeDriveB[g_data_role]);
+    data_release();
     g_active = 1U;
     return true;
 }
@@ -133,13 +147,9 @@ bool dht_read(uint8_t out[5], dht_status_t *status)
      * (strongest sink through the series resistors), then release the sense
      * pin floating and the two drive pins as weak pull-ups, and wait for the
      * 80 us low + 80 us high response. */
-    probe_drive(kProbeDriveA[g_data_role], false);
-    probe_drive(kProbeDriveB[g_data_role], false);
-    probe_drive(kProbeSense[g_data_role], false);
+    data_drive_low();
     lcr_delay_ms(20U); /* DHT11 requires >=18 ms; DHT22 accepts this */
-    probe_configure_input_float(kProbeSense[g_data_role]);
-    probe_configure_input_pullup(kProbeDriveA[g_data_role]);
-    probe_configure_input_pullup(kProbeDriveB[g_data_role]);
+    data_release();
     dht_timer_start();
 
     if (!wait_while(true, 300U)) {       /* sensor should pull the line low */
@@ -177,4 +187,160 @@ bool dht_read(uint8_t out[5], dht_status_t *status)
     }
     *status = DHT_OK;
     return true;
+}
+
+/* -------------------- Dallas 1-Wire temperature -------------------- */
+
+/* The external SysTick reference runs well below the nominal 6 MHz on this
+ * board, while the core clock is 48 MHz.  Drive 1-Wire delays from the core
+ * clock so reset/read/write slots stay inside the 1-Wire timing windows. */
+static void ow_timer_start(void)
+{
+    SYSTICK_CTRL = 0;
+    SYSTICK_LOAD = 0x00ffffffUL;
+    SYSTICK_VAL = 0;
+    (void)SYSTICK_CTRL;
+    SYSTICK_CTRL = 5; /* ENABLE, CLKSOURCE=1 (core HCLK, 48 ticks/us) */
+}
+
+static void ow_delay_us(uint32_t us)
+{
+    uint32_t start = dht_ticks();
+    uint32_t limit = us * 48UL;
+    while (dht_elapsed(start) < limit) {
+    }
+}
+
+/* Fast open-drain DATA access: pre-expanded MODER/PUPDR fields and pin masks
+ * for the selected role's drive A/B pins (keep the sense pin as pulled-up
+ * input). */
+static const uint32_t kOwPullA[3] = {0x504UL, 0x4040UL, 0x1000UL};
+static const uint32_t kOwPullB[3] = {0UL, 0x4UL, 0x100010UL};
+static const uint32_t kOwOutA[3] = {0x500UL, 0x4000UL, 0UL};
+static const uint32_t kOwOutB[3] = {0UL, 0x4UL, 0x100010UL};
+static const uint16_t kOwPinA[3] = {0x30U, 0x80U, 0U};
+static const uint16_t kOwPinB[3] = {0U, 0x02U, 0x404U};
+
+static void ow_setup_pins(void)
+{
+    uint8_t role = g_data_role;
+    uint16_t pa = kOwPinA[role];
+    uint16_t pb = kOwPinB[role];
+    uint32_t oa = kOwOutA[role];
+    uint32_t ob = kOwOutB[role];
+    GPIOA_BSRR = pa;
+    GPIOB_BSRR = pb;
+    GPIOA_OTYPER |= pa;
+    GPIOB_OTYPER |= pb;
+    GPIOA_PUPDR = (GPIOA_PUPDR & ~(kOwPullA[role] * 3UL)) | kOwPullA[role];
+    GPIOB_PUPDR = (GPIOB_PUPDR & ~(kOwPullB[role] * 3UL)) | kOwPullB[role];
+    GPIOA_MODER = (GPIOA_MODER & ~(oa * 3UL)) | oa;
+    GPIOB_MODER = (GPIOB_MODER & ~(ob * 3UL)) | ob;
+}
+
+static void ow_line_low(void)
+{
+    uint8_t role = g_data_role;
+    GPIOA_BRR = kOwPinA[role];
+    GPIOB_BRR = kOwPinB[role];
+}
+
+static void ow_line_release(void)
+{
+    uint8_t role = g_data_role;
+    GPIOA_BSRR = kOwPinA[role];
+    GPIOB_BSRR = kOwPinB[role];
+}
+
+static bool ow_reset(void)
+{
+    ow_timer_start();
+    ow_setup_pins();
+    ow_line_low();
+    ow_delay_us(480U);
+    ow_line_release();
+    ow_delay_us(480U);
+    return data_high();
+}
+
+static bool ow_read_bit(void)
+{
+    ow_line_low();
+    ow_delay_us(2U);
+    ow_line_release();
+    ow_delay_us(8U);
+    bool bit = data_high();
+    ow_delay_us(50U);
+    return bit;
+}
+
+static void ow_write_bit(bool one)
+{
+    ow_line_low();
+    if (one) {
+        ow_delay_us(2U);
+        ow_line_release();
+        ow_delay_us(60U);
+    } else {
+        ow_delay_us(60U);
+        ow_line_release();
+        ow_delay_us(10U);
+    }
+}
+
+static uint8_t ow_read_byte(void)
+{
+    uint8_t v = 0U;
+    for (uint8_t i = 0U; i < 8U; ++i) {
+        if (ow_read_bit()) {
+            v |= (uint8_t)(1U << i);
+        }
+    }
+    return v;
+}
+
+static void ow_write_byte(uint8_t v)
+{
+    for (uint8_t i = 0U; i < 8U; ++i) {
+        ow_write_bit((v & 1U) != 0U);
+        v >>= 1;
+    }
+}
+
+bool onewire_probe(uint8_t rom[OW_ROM_SIZE])
+{
+    if (!ow_reset()) {
+        return false;
+    }
+    ow_write_byte(0x33U); /* READ ROM (single device) */
+    for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+        rom[i] = ow_read_byte();
+    }
+    return onewire_validate_rom(rom);
+}
+
+static bool ow_command(uint8_t cmd)
+{
+    if (!ow_reset()) {
+        return false;
+    }
+    ow_write_byte(0xCCU); /* SKIP ROM (single device) */
+    ow_write_byte(cmd);
+    return true;
+}
+
+bool onewire_start_convert(void)
+{
+    return ow_command(0x44U); /* CONVERT T */
+}
+
+uint8_t onewire_read_scratchpad(uint8_t out[9])
+{
+    if (!ow_command(0xBEU)) { /* READ SCRATCHPAD */
+        return 1U;
+    }
+    for (uint8_t i = 0U; i < 9U; ++i) {
+        out[i] = ow_read_byte();
+    }
+    return (onewire_crc8(out, 8U) == out[8]) ? 0U : 2U;
 }

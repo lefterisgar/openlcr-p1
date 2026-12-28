@@ -39,7 +39,7 @@ was born.
 - **Continuity testing** with audible feedback and adjustable threshold
 - **Live resistance measurements** with real-time readings
 - **Potentiometer testing** and diagnostics
-- **DHT11/DHT22 sensor support** with automatic pinout and type detection
+- **DHT11/DHT22 and Dallas 1-Wire (DS18B20 family) sensor support** with automatic pinout detection and sensor serial readout
 - **Tools menu** with persistent settings
 - **USB PC Mode** with [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) support
 
@@ -105,7 +105,7 @@ flashing, you accept these risks:**
   the exact serial port yourself and use `--port` and `--confirm-test-device`;
   never flash an unrelated device.
 - **Measurements are not a certified instrument reference.** Calibration,
-  component classification, manual modes, DHT/Potentiometer support, IR decoding
+  component classification, manual modes, DHT/1-Wire/Potentiometer support, IR decoding
   and PC Mode can contain limitations or inaccuracies. Test against known
   components before relying on results, and do not use OpenLCR for
   safety-critical, medical, or other high-risk decisions.
@@ -281,7 +281,7 @@ component mode (low) or IR mode (high).
 | Open Tools | Hold **MODE/ZENER** for about 1 second while idle. |
 | Move in menus | **ZENER/MODE** selects the next item; hold it to scroll. **TEST** = OK / open / toggle. |
 | Back / exit | **Long TEST** goes up one level: manual functions reopen **Tools → Measurements** with the function selected, IR Info/History return to the waveform, and menus move to their parent page; the Tools list returns home. On component home, Zener, or the IR waveform it powers off. |
-| Manual modes | **Tools → Measurements** opens Continuity, Live R, Potentiometer, or DHT. **TEST** toggles Hold/Resume; **long TEST** stops the function and returns to Measurements with it selected; **long MODE/ZENER** opens Tools and stops it. |
+| Manual modes | **Tools → Measurements** opens Continuity, Live R, Potentiometer, DHT, or 1-Wire. **TEST** toggles Hold/Resume; **long TEST** stops the function and returns to Measurements with it selected; **long MODE/ZENER** opens Tools and stops it. |
 | IR mode | Flip the side switch to IR. Short **MODE/ZENER** cycles waveform → IR Info → IR History. Short **TEST** on IR History clears history. |
 
 Tools includes **Measurements**, **PC Mode**, **Diagnostics**, **Settings**
@@ -299,8 +299,8 @@ PC Mode is never automatic and standalone serial is silent. Enter it from
 2. Connect with [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion)
    or another host implementing [PC-link v2](docs/protocols/usb-companion.md) at
    **115200 8N1**, start with `HELLO`, and verify the `OLCR` magic.
-3. The host can request component/Zener acquisitions, manual/DHT/Pot values, IR
-   snapshots/history, diagnostics (including read-only calibration state),
+3. The host can request component/Zener acquisitions, manual/DHT/Pot/1-Wire
+   values, IR snapshots/history, diagnostics (including read-only calibration state),
    settings read/write and bounded raw diagnostic engine chunks.
 4. Leave PC Mode with `SESSION_END`, or hold **TEST** for about 1.5 seconds.
    Either path returns to the Tools menu with **PC Mode** selected instead of

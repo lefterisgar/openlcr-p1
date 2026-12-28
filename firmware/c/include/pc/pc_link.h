@@ -20,6 +20,7 @@
 #define PC_FUNCTION_POT       5U
 #define PC_FUNCTION_DHT       6U
 #define PC_FUNCTION_IR        7U
+#define PC_FUNCTION_ONEWIRE   8U
 
 /* Application hooks implemented by the main loop.  PC Mode is part of the
  * single firmware image, so pc_link calls these directly instead of carrying

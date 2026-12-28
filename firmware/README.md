@@ -15,7 +15,7 @@ repository.
 | --- | --- |
 | `c/include/config.h` | Firmware version components, `__DATE__`-based build date, compile-time feature switches (`PC_LINK`, `SERIAL_DIAG`) and factory defaults. |
 | `c/include/board/` | N32G032 register/board headers, ADC, inputs, LCD, probe and timing interfaces. |
-| `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT interfaces. |
+| `c/include/measure/` | Measurement, calibration, inductance tables, manual modes and DHT/1-Wire interfaces. |
 | `c/include/storage/` | Settings and flash persistence interfaces. |
 | `c/include/ui/` | Centralized English strings (`ui_strings.h`), menu and UI asset interfaces. |
 | `c/include/ir/` | IR capture, IR protocol decode and NEC interfaces. |
@@ -23,7 +23,7 @@ repository.
 | `c/include/system/` | Freestanding math/runtime interfaces. |
 | `c/src/main.c` | Boot sequence, calibration gate, main loop and state-machine routing. |
 | `c/src/board/` | Board/clock/power, inputs, ADC, probe, timing and ST7735 LCD drivers. |
-| `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes and DHT11/DHT22. |
+| `c/src/measure/` | Measurement engine, calibration, inductance tables, manual modes, DHT11/DHT22 and Dallas 1-Wire. |
 | `c/src/storage/` | Settings validation and final-page flash persistence. |
 | `c/src/ui/` | ASCII text helpers, UI assets/fonts, renderers and Tools menu. |
 | `c/src/ir/` | IR capture, multi-protocol decode and NEC decoder. |
@@ -182,7 +182,7 @@ Non-ASCII/UTF-8 text is not supported.
   the PC14 switch while Tools is open saves and exits directly into that mode;
   selecting a manual function while PC14 is already high also exits straight
   to IR instead of briefly starting it. While a manual function is active,
-  short MODE/ZENER never enters Zener mode: Potentiometer and DHT toggle
+  short MODE/ZENER never enters Zener mode: Potentiometer, DHT and 1-Wire toggle
   their Info page, while Continuity/Live R ignore it (their main screen
   already shows the same value/threshold/status). Long TEST on any manual
   function (main or Info page) stops it and reopens Tools → Measurements with
@@ -220,13 +220,13 @@ Non-ASCII/UTF-8 text is not supported.
   with the measured voltage under `Vz:` even outside the stock valid band plus
   the reverse-insertion warning when the range flag is clear.
 - **Manual functions (component mode, PC14 low):** Tools → Measurements
-  lists Continuity, Live R, Potentiometer and DHT. TEST opens the selected
+  lists Continuity, Live R, Potentiometer, DHT and 1-Wire. TEST opens the selected
   function directly and exits the menu; there is no On/Off state and no
   persisted test mode. ZENER short steps through the list and long ZENER
   scrolls continuously; long TEST returns to Tools from Measurements and
   detail pages.
   While a manual function is active, short ZENER
-  never enables Zener mode: Potentiometer and DHT toggle
+  never enables Zener mode: Potentiometer, DHT and 1-Wire toggle
   their Info page, while Continuity/Live R ignore it; long ZENER opens Tools
   and stops the function. Long TEST stops the function and reopens Tools →
   Measurements with the function selected; entering Tools from an active
@@ -260,10 +260,22 @@ Non-ASCII/UTF-8 text is not supported.
   main and Pot Info screens, and identical prompts are not redrawn. Linear/log
   taper auto-recognition remains deferred (needs mechanical angle/controlled
   rotation reference). TEST short toggles Hold/Resume; Hold releases
-  PB3/front-end and DHT power.
+  PB3/front-end and sensor power.
   `OPENLCR_MANUAL_AVG_CYCLES` sets the number of measurement blocks averaged
   for Continuity/Live R (default 1, fastest); potentiometer uses its own fixed
   smoothing for responsive tracking, and auto component scan stays single-pass.
+- **1-Wire:** Tools → Measurements also hosts `1-Wire` for Dallas/Maxim
+  DS18B20/DS1822/DS18S20/DS1825 temperature sensors on the same 3-pin socket
+  frontend. Pinout probing/power reuse the DHT path; reset recovery does not
+  gate on one sampled presence pulse, and READ ROM (CRC-8) validates the full
+  ROM so the LCD title shows the detected model and the ZENER Info page shows
+  the unique 48-bit serial (plus pins, raw scratchpad prefix, CRC/check,
+  frames/errors, last status). The loop re-reads and compares the ROM each
+  cycle, runs 800 ms CONVERT T/READ SCRATCHPAD cycles, and restarts conversion
+  if the sensor changes. 1-Wire uses direct open-drain GPIO switching and
+  core-clock-timed microsecond slots (the external SysTick reference runs
+  below its nominal rate); an external 4.7k pull-up remains recommended for
+  long leads. Multi-drop ROM search is not implemented.
 - **DHT11/DHT22:** Tools → Measurements hosts the single `DHT` function. Entering or resuming DHT probes the six 3-pin VDD/DATA/GND
   permutations in order (`V-D-G`, `G-V-D`, `G-D-V`, `V-G-D`, `D-V-G`,
   `D-G-V`), locks the successful mode and renders a more compact white DHT22 /
@@ -280,7 +292,7 @@ Non-ASCII/UTF-8 text is not supported.
   Identical non-repeat frames within 150 ms are treated as one button press,
   suppressing duplicate beeps, frame counts and history entries.
 - **Tools menu:** single-page overlay with Measurements (Continuity, Live R,
-  Potentiometer, DHT), PC Mode, Diagnostics, Settings (Threshold, Buzzer,
+  Potentiometer, DHT, 1-Wire), PC Mode, Diagnostics, Settings (Threshold, Buzzer,
   Auto-off, Restore defaults) and About. Manual functions are opened directly
   from Measurements, not toggled On/Off. Diagnostics shows the battery and
   numeric calibration values (Scale, T21, T20, T10). Calibration runs at first
@@ -292,15 +304,15 @@ Non-ASCII/UTF-8 text is not supported.
   manual/IR/Zener activity and frontend pins, resets transient state, opens
   USART1 at 115200 8N1 (IRQ28 RX ring), and replaces the Tools list with the
   PC-link main-loop branch. Direct PC-link application hooks run synchronous
-  Component/Zener acquisition and latch compact results; manual/DHT/Pot and IR
-  continue to be serviced without LCD or result/IR/manual beep output, while
+  Component/Zener acquisition and latch compact results; manual/DHT/Pot/1-Wire
+  and IR continue to be serviced without LCD or result/IR/manual beep output, while
   button-press feedback still follows the Buzzer setting. `SESSION_END` sends
   OK first, then exits; long TEST also exits, both returning to Tools with the
   PC Mode row selected. The compact
   v2 protocol covers handshake/status, cleaned diagnostics (including read-only
-  calibration state) and settings, function control/results, manual/DHT/Pot
-  getters and hold, IR get/history/reset, and bounded raw diagnostic
-  `g_measure` chunks. Blocking Component/Zener starts have no cancel/BUSY path
+  calibration state) and settings, function control/results, manual/DHT/Pot/1-Wire
+  getters and hold (the 1-Wire response ends with the full 8-byte validated
+  ROM), IR get/history/reset, and bounded raw diagnostic `g_measure` chunks. Blocking Component/Zener starts have no cancel/BUSY path
   and need generous host timeouts; the 128-byte RX ring is not a pipeline
   queue. Full host rules are in
   [../docs/protocols/usb-companion.md](../docs/protocols/usb-companion.md).
@@ -317,7 +329,7 @@ Non-ASCII/UTF-8 text is not supported.
   status; Zener
   idle/measuring/result screens use their own dedicated cleared layout; IR
   result/info/history rows are patched only when changed;
-  manual/Continuity/Potentiometer/DHT screens patch individual value rows;
+  manual/Continuity/Potentiometer/DHT/1-Wire screens patch individual value rows;
   when a patched value keeps the same cell length only the changed glyph
   prefix is cleared/redrawn, so unchanged units/`%` glyphs (including Pot
   Info Ω and `%` suffixes) are not refreshed; the Pot Info `Mis:` and main
@@ -340,7 +352,7 @@ Non-ASCII/UTF-8 text is not supported.
   potentiometer linear/log taper auto-recognition.
 - Further IR protocols/RC6 modes, 433 MHz.
 - Auto-scan multi-pass averaging and bench accuracy verification with known
-  external components/DHT/remote/potentiometer fixtures.
+  external components/DHT/1-Wire/remote/potentiometer fixtures.
 
 ## PC companion
 
@@ -349,7 +361,7 @@ The PC-link v2 protocol is implemented in firmware and documented in
 reference desktop host application is maintained separately as
 [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion) and
 must target the final v2 contract (protocol major 2, capability baseline
-`0x000007FF`, 9-byte `DIAG_GET`). Reserved `RAW_IR`/`RAW_CAPTURE` streams and
+`0x000087FF`, 9-byte `DIAG_GET`). Reserved `RAW_IR`/`RAW_CAPTURE` streams and
 event subscriptions remain future work behind capability bits. Raw
 `ENGINE_RAW` layout 1 is diagnostic, not a stable ABI, and should be read only
 while no function is actively changing engine state.

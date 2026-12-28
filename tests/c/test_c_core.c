@@ -9,6 +9,7 @@
 #include "ir_decode.h"
 #include "math.h"
 #include "nec_decode.h"
+#include "onewire.h"
 #include "pc_codec.h"
 #include "settings.h"
 #include "ui_text.h"
@@ -327,6 +328,50 @@ int main(void)
         n = build_sony(iv, 12U, 0x45U, 0x13U);
         check(ir_decode_frame(iv, n, &dec) && dec.protocol == IR_PROTO_SONY12,
               "IR Sony unaffected by RC6 ordering");
+    }
+
+    /* Dallas 1-Wire ROM validation, serial formatting and temperature. */
+    {
+        uint8_t rom_good[8] = {0x28U, 0x12U, 0x34U, 0x56U,
+                               0x78U, 0x9AU, 0xBCU, 0x1EU};
+        check(onewire_crc8(rom_good, 7U) == 0x1EU, "1-Wire ROM CRC-8");
+        check(onewire_validate_rom(rom_good), "1-Wire valid DS18B20 ROM");
+        check(onewire_family_supported(OW_FAMILY_DS1820)
+              && onewire_family_supported(OW_FAMILY_DS1822)
+              && onewire_family_supported(OW_FAMILY_DS18B20)
+              && onewire_family_supported(OW_FAMILY_DS1825),
+              "1-Wire supported temperature families");
+        check(!onewire_family_supported(0x01U)
+              && !onewire_family_supported(0x99U),
+              "1-Wire reject unsupported families");
+        uint8_t rom_bad_crc[8] = {0x28U, 0x12U, 0x34U, 0x56U,
+                                  0x78U, 0x9AU, 0xBCU, 0x1FU};
+        check(!onewire_validate_rom(rom_bad_crc), "1-Wire reject bad ROM CRC");
+        uint8_t rom_bad_family[8] = {0x01U, 0x12U, 0x34U, 0x56U,
+                                     0x78U, 0x9AU, 0xBCU, 0U};
+        rom_bad_family[7] = onewire_crc8(rom_bad_family, 7U);
+        check(!onewire_validate_rom(rom_bad_family),
+              "1-Wire reject unsupported family with valid CRC");
+        char serial[13];
+        onewire_format_serial(rom_good, serial);
+        check(strcmp(serial, "123456789ABC") == 0,
+              "1-Wire serial formatted uppercase hex");
+        check(strcmp(onewire_model_name(OW_FAMILY_DS18B20), "DS18B20") == 0
+              && strcmp(onewire_model_name(OW_FAMILY_DS1822), "DS1822") == 0
+              && strcmp(onewire_model_name(OW_FAMILY_DS1820), "DS18S20") == 0
+              && strcmp(onewire_model_name(OW_FAMILY_DS1825), "DS1825") == 0
+              && strcmp(onewire_model_name(0U), "1-Wire") == 0,
+              "1-Wire model names");
+
+        uint8_t d18b20[9] = {0x90U, 0x01U, 0, 0, 0, 0, 0, 0, 0};
+        check(onewire_temperature_raw(OW_FAMILY_DS18B20, d18b20) == 400,
+              "DS18B20 +25.00 C raw");
+        uint8_t d18b20neg[9] = {0x6FU, 0xFFU, 0, 0, 0, 0, 0, 0, 0};
+        check(onewire_temperature_raw(OW_FAMILY_DS18B20, d18b20neg) == -145,
+              "DS18B20 -9.0625 C raw");
+        uint8_t d18s20[9] = {0x32U, 0x00U, 0, 0, 0, 0, 0, 0, 0};
+        check(onewire_temperature_raw(OW_FAMILY_DS1820, d18s20) == 400,
+              "DS18S20 +25.0 C raw");
     }
 
     /* DHT11/DHT22 automatic type detection and decoding. */

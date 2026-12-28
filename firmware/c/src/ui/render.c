@@ -8,6 +8,7 @@
  */
 #include "measure_extra.h"
 #include "dht_decode.h"
+#include "onewire.h"
 #include "config.h"
 #include "ui_strings.h"
 #include "ir.h"
@@ -1544,15 +1545,6 @@ static const char *ir_protocol_short_text(uint8_t protocol)
     }
 }
 
-static void ir_append_hex4(char *out, uint8_t *n, uint16_t value)
-{
-    static const char hex[] = "0123456789ABCDEF";
-    out[(*n)++] = hex[(value >> 12) & 0x0fU];
-    out[(*n)++] = hex[(value >> 8) & 0x0fU];
-    out[(*n)++] = hex[(value >> 4) & 0x0fU];
-    out[(*n)++] = hex[value & 0x0fU];
-}
-
 /* Recent unique decoded-frame history (newest first, up to 5 rows). */
 void ui_draw_ir_history(const ir_history_t *history)
 {
@@ -1587,9 +1579,9 @@ void ui_draw_ir_history(const ir_history_t *history)
                 line[n++] = *proto++;
             }
             line[n++] = ' ';
-            ir_append_hex4(line, &n, e->address);
+            ui_append_hex4(line, &n, e->address);
             line[n++] = '/';
-            ir_append_hex4(line, &n, e->command);
+            ui_append_hex4(line, &n, e->command);
             line[n] = '\0';
         } else {
             line[0] = '\0';
@@ -1667,6 +1659,9 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
     } else if (type == DHT_TYPE_DHT22) {
         title = STR_TEST_DHT22;
         body = FG_WHITE;
+    } else if ((type & OW_TYPE_FLAG) != 0U) {
+        title = onewire_model_name(type);
+        body = FG_WHITE;
     }
     ui_draw_header(title);
 
@@ -1720,7 +1715,6 @@ void ui_draw_dht_background(uint8_t type, uint8_t detected,
 
 static void draw_ir_value_field(uint8_t y, uint16_t value)
 {
-    static const char hex[] = "0123456789ABCDEF";
     char buf[8];
     buf[0] = '0';
     buf[1] = 'x';
@@ -1728,10 +1722,8 @@ static void draw_ir_value_field(uint8_t y, uint16_t value)
         buf[2] = '0';
         buf[3] = '\0';
     } else {
-        for (uint32_t i = 0U; i < 4U; ++i) {
-            uint32_t sh = (3UL - i) * 4UL;
-            buf[2U + i] = hex[(value >> sh) & 0x0fUL];
-        }
+        uint8_t n = 0U;
+        ui_append_hex4(buf + 2U, &n, value);
         buf[6] = '\0';
     }
     text(84U, y, buf);

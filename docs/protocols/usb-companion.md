@@ -11,7 +11,8 @@
 > v1-compatible; duplicated metadata in HELLO/status/diagnostics/settings was
 > removed, the read-only calibration state was folded into `DIAG_GET`, manual
 > response function-echo/threshold fields were dropped, and `DUAL_DIODE`
-> count is consistent with emitted entries. v1 hosts receive
+> count is consistent with emitted entries. The additive `ONEWIRE` capability/
+> function `8` exposes Dallas 1-Wire temperature sensors. v1 hosts receive
 > `VERSION_UNSUPPORTED` from `HELLO`.
 
 ## Transport notes
@@ -60,7 +61,7 @@ the separate stock bootloader path documented in
   formatting, history, statistics, graphs, export and derived calculations.
 - **Reuse the measurement split.** Component acquisition uses
   `measure_dispatch_acquire()` and never calls `measure_dispatch_render()`.
-  Manual/DHT/Potentiometer and IR code are reused through their acquisition
+  Manual/DHT/1-Wire/Potentiometer and IR code are reused through their acquisition
   state; PC mode must suppress LCD drawing and result beeps. Standalone
   behavior remains unchanged.
 - **Explicit mode, explicit port.** PC mode is entered only from
@@ -93,7 +94,7 @@ the separate stock bootloader path documented in
    USART/IRQ are disabled, so incoming bytes are ignored and there is no
    automatic baud/port detection and no unsolicited banner.
 4. The host drives functions explicitly: component/Zener one-shot acquisition,
-   manual functions, DHT, IR, settings, diagnostics and raw snapshots.
+   manual functions, DHT, 1-Wire, IR, settings, diagnostics and raw snapshots.
 5. Leaving PC mode happens when the host sends `SESSION_END` (the device sends
    the OK response first) or the user holds the TEST button long enough to
    exit. Either path returns to the Tools menu with the PC Mode row selected,
@@ -243,7 +244,7 @@ offset  type        field
 ```
 
 Capability bits (firmware sets only implemented features; hosts must ignore
-unknown bits). The baseline sets bits `0..10` (`0x000007FF`):
+unknown bits). The v2 baseline sets bits `0..10` and bit `15` (`0x000087FF`):
 
 | Bit | Capability | Meaning |
 | ---: | --- | --- |
@@ -262,7 +263,8 @@ unknown bits). The baseline sets bits `0..10` (`0x000007FF`):
 | 12 | `RAW_IR` | Optional raw IR interval capture (not in baseline). |
 | 13 | `RAW_CAPTURE` | Optional broad raw waveform profile (not in baseline). |
 | 14 | `EVENTS` | Reserved; no unsolicited events without explicit future subscription. |
-| 15..31 | reserved | Must be ignored if set; currently zero. |
+| 15 | `ONEWIRE` | Dallas 1-Wire temperature manual function (`8`). |
+| 16..31 | reserved | Must be ignored if set; currently zero. |
 
 Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 
@@ -276,6 +278,7 @@ Function IDs used by `STATUS_GET` and `FUNCTION_START`:
 | 5 | `POT` | Manual potentiometer. |
 | 6 | `DHT` | DHT11/DHT22 sensor. |
 | 7 | `IR` | IR capture/decode. |
+| 8 | `ONEWIRE` | Dallas 1-Wire temperature sensor. |
 
 `STATUS_GET` fields:
 
@@ -303,7 +306,7 @@ magic, major version, required capability bits and, for raw diagnostics,
 
 | Opcode | Command | Request payload | Successful response payload |
 | ---: | --- | --- | --- |
-| `0x10` | `FUNCTION_START` | `u8 function` (`1..7`) | `[status]` |
+| `0x10` | `FUNCTION_START` | `u8 function` (`1..8`) | `[status]` |
 | `0x11` | `FUNCTION_STOP` | empty | `[status]` |
 | `0x12` | `RESULT_GET` | empty | `[status, result_seq u32, kind u8, ...fields]` |
 
@@ -314,9 +317,9 @@ magic, major version, required capability bits and, for raw diagnostics,
     replying.
   - `ZENER`: Zener enabled (`PF6` high), reset result, sample Zener; clears
     `result_ready` then runs `measure_dispatch_acquire()` only before replying.
-  - `CONTINUITY`/`LIVE_R`/`POT`/`DHT`: call the existing manual acquisition
-    code with drawing suppressed (equivalent to `manual_start()` without LCD
-    updates).
+  - `CONTINUITY`/`LIVE_R`/`POT`/`DHT`/`ONEWIRE`: call the existing manual
+    acquisition code with drawing suppressed (equivalent to `manual_start()`
+    without LCD updates).
   - `IR`: stop other functions, reset IR info/history/last frame, arm capture;
     duplicate suppression remains 150 ms as in standalone firmware.
   - An invalid function ID returns `BAD_ARG` and leaves the current function
@@ -430,7 +433,8 @@ the raw engine snapshot below. Compact packets are the stable host contract.
 
 ## Manual functions
 
-Manual functions are started with `FUNCTION_START` (`3..7`) and serviced
+Manual functions are started with `FUNCTION_START` (`3..6` and `8`; IR uses
+`7`) and serviced
 cooperatively by the PC-mode main loop with LCD output suppressed. The host
 polls the relevant getter; the device returns `BAD_STATE` if that function is
 not active. Firmware uses an active-pair fast path for Continuity/Live R (after
@@ -447,16 +451,17 @@ active.
 | `0x20` | `MANUAL_GET` | empty | `[status, ...body]` by active manual function |
 | `0x21` | `MANUAL_HOLD` | `u8 hold` (`0` resume/restart, `1` hold) | `[status]` |
 
-`MANUAL_HOLD` is only allowed for an active manual function (`3..6`); otherwise
-it returns `BAD_STATE`, and any argument other than `0`/`1` returns `BAD_ARG`.
-It is idempotent for the requested state: repeating the current state returns
-`OK` without restarting anything. `hold=1` releases the frontend/relay and
-stops acquisition; transitioning `hold=1 -> 0` resumes/reinitializes the
-function. Sending `hold=0` while already unheld is a no-op, so for a DHT
-timeout or any stalled function use `FUNCTION_START(6)` (or the relevant start
-ID) as the reliable restart path. Hold state is also reflected in `STATUS_GET`
-(`flags` bit 1), and in the `flags` byte of Continuity/Live R (bit 1) and DHT
-(bit 4). The Potentiometer response has no hold bit; hosts should read hold
+`MANUAL_HOLD` is only allowed for an active manual function (`3..6` or `8`);
+otherwise it returns `BAD_STATE`, and any argument other than `0`/`1` returns
+`BAD_ARG`. It is idempotent for the requested state: repeating the current
+state returns `OK` without restarting anything. `hold=1` releases the
+frontend/relay and stops acquisition; transitioning `hold=1 -> 0`
+resumes/reinitializes the function. Sending `hold=0` while already unheld is a
+no-op, so for a DHT or 1-Wire timeout or any stalled function use
+`FUNCTION_START(6)` or `FUNCTION_START(8)` (or the relevant start ID) as the
+reliable restart path. Hold state is also reflected in `STATUS_GET`
+(`flags` bit 1), and in the `flags` byte of Continuity/Live R (bit 1), DHT and
+1-Wire (bit 4). The Potentiometer response has no hold bit; hosts should read hold
 state from `STATUS_GET` for that function.
 
 ### Continuity and Live R (`function` 3 or 4)
@@ -539,6 +544,36 @@ errors u32            failed attempts since function start
   failures. `frames` counts accepted/decoded frames; `errors` counts failed
   attempts (including the final failed detection scan). All of these reset
   when the DHT function is started again.
+
+### Dallas 1-Wire (`function` 8), body 31 bytes
+
+```text
+flags u8              bit0 detecting, bit1 detected/pinout locked,
+                      bit2 have_raw, bit3 checksum_ok, bit4 hold
+family_code u8        0x10 DS18S20/DS1820, 0x22 DS1822,
+                      0x28 DS18B20, 0x3B DS1825; 0 before detection
+last_status u8        0 OK, 1 timeout/no response, 2 checksum error,
+                      3 bad data, 4 idle
+vdd_role u8, data_role u8, gnd_role u8  valid when detected
+raw_scratchpad[9] u8  last 9-byte 1-Wire scratchpad (zero before first read)
+frames u32            valid scratchpad reads since function start
+errors u32            failed attempts since function start
+rom[8] u8             full ROM: family, 6-byte serial, CRC-8; zero before detection
+```
+
+Response payload is 32 bytes including `status`. It reuses the DHT six-pinout
+detection/power frontend, identifies one device with `READ ROM` plus Dallas
+CRC-8 over `rom[0..6]`, and runs an 800 ms `CONVERT T`/`READ SCRATCHPAD` cycle
+(single sensor, `SKIP ROM`; multi-drop ROM search is not implemented). The
+stored ROM is cleared when the 1-Wire function starts/stops and revalidated
+against a fresh `READ ROM` each conversion cycle; a changed or removed sensor
+is therefore detected (a changed ROM updates identity and restarts conversion,
+while a failed re-probe reports no response and retries). Raw temperature is
+`int16(scratchpad[1]<<8 | scratchpad[0])`: DS18B20/DS1822/DS1825 are 1/16 °C
+units; DS18S20/DS1820 are 0.5 °C units (multiply by 8 for 1/16 °C). The LCD
+shows the detected model name and the unique serial as 12 uppercase hex digits
+from `rom[1..6]` on the Info page; the full ROM is carried on the PC wire. An
+external 4.7k DATA pull-up is recommended.
 
 ### IR (`function` 7)
 
@@ -691,7 +726,7 @@ compact result packet. It is on-demand and not a streaming/waveform API.
   strings and no `printf` in the protocol path.
 - Reuse the existing `measure_dispatch_acquire()` result switch for result
   packets; reuse `measure_dispatch_render()` only for standalone display.
-  Manual/DHT/Pot and IR poll paths use an acquisition-only/rendering-gated PC
+  Manual/DHT/1-Wire/Pot and IR poll paths use an acquisition-only/rendering-gated PC
   service mode so LCD output stays on the **PC Mode** screen.
 - Raw engine chunks are `memcpy`-style reads over `g_measure`; manual compact
   packets read existing static state through small getters. No shadow copy of
@@ -712,8 +747,9 @@ compact result packet. It is on-demand and not a streaming/waveform API.
    opcode/region or a protocol revision for added data.
 2. **Capabilities are the feature test.** A host checks `HELLO` capability bits
    and gracefully handles `UNSUPPORTED_CMD`/`BAD_ARG` for optional features.
-   The baseline mask is `0x000007FF` (bits `0..10`); bits `11..31` are currently
-   reserved and must be ignored unless documented by a future capability.
+   The baseline mask is `0x000087FF` (bits `0..10` and `15`); bits `11..14`
+   and `16..31` are currently reserved and must be ignored unless documented by
+   a future capability.
    Old hosts never request new opcodes/regions and never receive new event
    frames, so no protocol major bump is needed for additive growth.
 3. **Protocol major 2 is the finalized cleanup generation.** Framing remains
@@ -760,7 +796,7 @@ compact result packet. It is on-demand and not a streaming/waveform API.
   units in the tables above. Do PC-side formatting/history/statistics/export
   from these; use `ENGINE_RAW` only for diagnostics or optional deeper fields,
   and only when the layout/size match and no function is active.
-- For continuous/live data (manual, DHT, IR), poll at a calm rate (for example
+- For continuous/live data (manual, DHT, 1-Wire, IR), poll at a calm rate (for example
   10–20 Hz) and update only on changed values/counters. Values are generally
   last-success/last-attempt snapshots as documented per function; flags and
   status fields are authoritative. The device has no history queue beyond the

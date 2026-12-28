@@ -91,7 +91,8 @@ bool storage_save_all(void)
 bool manual_hold_active(void) { return stub_manual_hold; }
 bool manual_pc_set_hold(uint8_t hold)
 {
-    if (app_fn < PC_FUNCTION_CONTINUITY || app_fn > PC_FUNCTION_DHT) {
+    if (!((app_fn >= PC_FUNCTION_CONTINUITY && app_fn <= PC_FUNCTION_DHT)
+          || app_fn == PC_FUNCTION_ONEWIRE)) {
         return false;
     }
     stub_manual_hold = hold != 0U;
@@ -99,7 +100,8 @@ bool manual_pc_set_hold(uint8_t hold)
 }
 uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
 {
-    if (function < PC_FUNCTION_CONTINUITY || function > PC_FUNCTION_DHT) {
+    if (!((function >= PC_FUNCTION_CONTINUITY && function <= PC_FUNCTION_DHT)
+          || function == PC_FUNCTION_ONEWIRE)) {
         return 0U;
     }
     memcpy(out, stub_manual_payload, stub_manual_payload_len);
@@ -209,7 +211,7 @@ int main(void)
           && tx_buf[12] == OPENLCR_VERSION_MINOR
           && tx_buf[13] == OPENLCR_VERSION_PATCH, "HELLO firmware version");
     check(tx_buf[14] == PC_MAX_PAYLOAD, "HELLO max payload");
-    check(tx_buf[15] == 0xFFU && tx_buf[16] == 0x07U
+    check(tx_buf[15] == 0xFFU && tx_buf[16] == 0x87U
           && tx_buf[17] == 0U && tx_buf[18] == 0U, "HELLO capabilities");
     check(tx_buf[19] == 1U && tx_buf[20] == 0U, "HELLO engine layout");
     check(tx_buf[21] == 236U && tx_buf[22] == 0U, "HELLO engine size");
@@ -244,6 +246,15 @@ int main(void)
     plen = response_payload(0x11U);
     check(plen == 1U && tx_buf[5] == PC_STATUS_OK
           && app_fn == PC_FUNCTION_NONE, "FUNCTION_STOP callback");
+    const uint8_t start_ow[1] = {PC_FUNCTION_ONEWIRE};
+    send_request(0x10U, start_ow, 1U);
+    plen = response_payload(0x10U);
+    check(plen == 1U && tx_buf[5] == PC_STATUS_OK
+          && app_fn == PC_FUNCTION_ONEWIRE, "FUNCTION_START ONEWIRE callback");
+    send_request(0x11U, 0, 0U);
+    plen = response_payload(0x11U);
+    check(plen == 1U && tx_buf[5] == PC_STATUS_OK
+          && app_fn == PC_FUNCTION_NONE, "FUNCTION_STOP ONEWIRE");
 
     /* DIAG_GET combined diagnostics and read-only calibration fields. */
     for (uint8_t i = 0U; i < 16U; ++i) {
@@ -431,6 +442,17 @@ int main(void)
     plen = response_payload(0x21U);
     check(plen == 1U && tx_buf[5] == PC_STATUS_OK && stub_manual_hold,
           "MANUAL_HOLD sets hold");
+    app_fn = PC_FUNCTION_ONEWIRE;
+    stub_manual_hold = false;
+    send_request(0x20U, 0, 0U);
+    plen = response_payload(0x20U);
+    check(plen == 13U && tx_buf[5] == PC_STATUS_OK
+          && memcmp(&tx_buf[6], stub_manual_payload, 12U) == 0,
+          "MANUAL_GET ONEWIRE payload");
+    send_request(0x21U, hold_req, 1U);
+    plen = response_payload(0x21U);
+    check(plen == 1U && tx_buf[5] == PC_STATUS_OK && stub_manual_hold,
+          "MANUAL_HOLD ONEWIRE sets hold");
 
     app_fn = PC_FUNCTION_IR;
     stub_ir_last_valid = true;

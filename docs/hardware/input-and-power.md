@@ -192,7 +192,7 @@ OpenLCR handles this in clean C:
   matching stock (there is no mid-measurement cancellation path). Every
   debounced button press beeps when the Buzzer setting is on, as does each
   continuous menu-scroll repeat. In manual modes TEST toggles Hold/Resume;
-  short ZENER never activates Zener mode (Potentiometer and DHT
+  short ZENER never activates Zener mode (Potentiometer, DHT and 1-Wire
   use it to toggle their Info page; Continuity/Live R ignore it), and leaving
   via long MODE/Tools or the IR switch stops the function. Long TEST is the
   Back button: manual functions reopen Tools -> Measurements with the
@@ -221,7 +221,7 @@ OpenLCR handles this in clean C:
   clear only title/body rows, leave the divider untouched, and patch just the
   4-cell `Next`/`Back` footer suffix.
   Selecting a manual-function
-  entry (Continuity, Live R, Potentiometer, DHT) while the
+  entry (Continuity, Live R, Potentiometer, DHT, 1-Wire) while the
   PC14 switch is in IR position exits straight back to IR instead of briefly
   starting it first.
 - **Zener Diode UI:** short MODE toggles Zener mode; the dedicated
@@ -230,13 +230,18 @@ OpenLCR handles this in clean C:
   PF6/Zener hardware is clear, result replaces it with the measured voltage,
   and reverse-insertion warnings are retained. Normal idle/unknown/measuring
   screens keep the original stock ZIF/pinout layout under the shared header.
-- **Manual modes / DHT:** Continuity, Live-R and Potentiometer run one bounded
-  resistance pair per main-loop tick without TEST cancellation.
-  Potentiometer and DHT have a short-MODE Info page; Continuity/Live-R ignore
-  MODE short because their main screen already shows value/threshold/status.
-  DHT11/DHT22 probes all six 3-pin permutations; an external 4.7k–10k DATA
-  pull-up is recommended and frontend current/voltage
-  limits remain unverified.
+- **Manual modes / DHT / 1-Wire:** Continuity, Live-R and Potentiometer run
+  one bounded resistance pair per main-loop tick without TEST cancellation.
+  Potentiometer, DHT and 1-Wire have a short-MODE Info page; Continuity/Live-R
+  ignore MODE short because their main screen already shows
+  value/threshold/status. DHT11/DHT22 probes all six 3-pin permutations; an
+  external 4.7k–10k DATA pull-up is recommended and frontend current/voltage
+  limits remain unverified. Dallas 1-Wire (DS18B20 family) reuses the DHT
+  frontend, identifies one device with READ ROM + CRC-8, retains its 48-bit
+  serial for LCD/PC reporting, revalidates the ROM each cycle, and runs
+  800 ms CONVERT T / READ SCRATCHPAD cycles; 1-Wire uses direct open-drain
+  GPIO with core-clock-timed slots and an external 4.7k pull-up is recommended
+  for long leads.
 - **IR History:** short TEST on the IR History page resets IR info/history
   memory and the cached last waveform; it is not a calibration trigger
   (calibration runs at first boot or after **Restore defaults** erases the

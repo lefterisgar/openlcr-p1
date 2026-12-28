@@ -253,7 +253,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
 
 - **PC Mode:** uses the same component scan and `measure_dispatch_acquire()`
   path as standalone mode, skips `measure_dispatch_render()`, and latches a
-  compact fixed-point result packet for the host. Manual/DHT/Potentiometer and
+  compact fixed-point result packet for the host. Manual/DHT/1-Wire/Potentiometer and
   IR acquisition state is serviced without LCD updates or result beeps;
   low-battery supervision is suppressed while connected. The host can also read
   the raw `g_measure` structure in bounded diagnostic chunks, but that raw
@@ -286,7 +286,7 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   Continuity/Live R use an active-pair fast path after their initial
   three-pair scan (full rescan every ~2 s or on active-pair failure), and the
   low-resistance branch skips the unused B probe sample. Short
-  MODE/ZENER toggles the Info page for DHT
+  MODE/ZENER toggles the Info page for DHT, 1-Wire
   and Potentiometer only; Continuity/Live-R ignore it because their main
   screen already shows value, threshold (Continuity) and status. Potentiometer Info/main value patches clear and redraw only
   the changed glyph prefix when the field length is unchanged, preserving
@@ -327,6 +327,16 @@ cutoff. [FNIRSI firmware release notes](https://www.fnirsi.com.cn/firmware/)
   bytes, checksum, frames/errors, last status). An external 4.7k–10k DATA
   pull-up is recommended; wrong candidates briefly bias the sensor through
   the frontend resistors and pin current/voltage remain unverified.
+- **Dallas 1-Wire:** shares the DHT pinout/power frontend and supports
+  DS18B20/DS1822/DS18S20/DS1825 on a single-device bus. READ ROM + Dallas
+  CRC-8 validates the full 8-byte ROM (family, 6-byte unique serial, CRC);
+  the detected model name is used as the screen title and the unique serial
+  is shown as 12 hex digits on the Info page. The loop re-reads and compares
+  the ROM each cycle, runs 800 ms CONVERT T / READ SCRATCHPAD cycles with
+  direct open-drain GPIO and core-clock-timed microsecond slots, and restarts
+  conversion when a different sensor appears. DS18B20/DS1822/DS1825
+  temperature is 1/16 °C units and DS18S20/DS1820 is 0.5 °C units. Multi-drop
+  ROM search is not implemented.
 - **Persistence:** one 48-byte CRC-8 protected record on the final flash
   page holds the 16-byte calibration payload and the 8-byte settings payload.
   Calibration and settings are rewritten together because the page erases as

@@ -31,6 +31,7 @@
 #include "config.h"
 #include "dht.h"
 #include "dht_decode.h"
+#include "onewire.h"
 #include "ui_strings.h"
 #include "inputs.h"
 #include "lcd.h"
@@ -53,6 +54,7 @@
 #define DHT_OFF_TICKS      10U /* 50 ms power-off between candidates */
 #define DHT11_PERIOD_TICKS 200U/* 1 s between DHT11 reads */
 #define DHT22_PERIOD_TICKS 400U/* 2 s between DHT22 reads */
+#define OW_PERIOD_TICKS    160U/* 800 ms conversion/read cycle */
 #define DHT_DETECTING_STATUS 3U
 #define PAIR_COUNT 3U
 #define POT_MISS_LIMIT 3U
@@ -144,7 +146,8 @@ static uint8_t g_dht_detected;
 static uint8_t g_dht_detect_step;
 static uint8_t g_dht_off_pending;
 static uint8_t g_dht_finished;
-static uint8_t g_dht_raw[5];
+static uint8_t g_dht_raw[9];
+static uint8_t g_ow_rom[OW_ROM_SIZE];
 static uint8_t g_dht_have_raw;
 static uint8_t g_dht_checksum_ok;
 static uint8_t g_dht_last_status; /* 0 OK, 1 timeout, 2 checksum, 3 bad, 4 idle */
@@ -195,6 +198,16 @@ static void text_at(uint8_t x, uint8_t y, const char *s, uint16_t fg)
 static bool mode_is_dht(uint8_t mode)
 {
     return mode == (uint8_t)MANUAL_MODE_DHT;
+}
+
+static bool mode_is_ow(uint8_t mode)
+{
+    return mode == (uint8_t)MANUAL_MODE_ONEWIRE;
+}
+
+static bool mode_is_sensor(uint8_t mode)
+{
+    return mode_is_dht(mode) || mode_is_ow(mode);
 }
 
 static void format_tenths(int32_t tenths, char out[12])
@@ -386,7 +399,10 @@ static void dht_begin_detection(uint32_t now)
         dht_power_off();
         g_dht_powered = 0U;
     }
-    g_dht_type = DHT_TYPE_UNKNOWN;
+    g_dht_type = mode_is_ow(g_mode) ? OW_TYPE_FLAG : DHT_TYPE_UNKNOWN;
+    for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+        g_ow_rom[i] = 0U;
+    }
     g_dht_detected = 0U;
     g_dht_detect_step = 0U;
     g_dht_off_pending = 0U;
@@ -436,6 +452,32 @@ static void dht_record_result(const uint8_t bytes[5], dht_status_t st)
         }
     } else if (st == DHT_CHECKSUM) {
         dht_save_raw(bytes, false);
+        g_dht_status = 2U;
+        g_dht_last_status = 2U;
+        ++g_dht_errors;
+    } else {
+        g_dht_status = 1U;
+        g_dht_last_status = 1U;
+        ++g_dht_errors;
+    }
+}
+
+static void ow_record_result(uint8_t st)
+{
+    if (st == 0U) {
+        g_dht_have_raw = 1U;
+        g_dht_checksum_ok = 1U;
+        g_dht_status = 0U;
+        g_dht_last_status = 0U;
+        ++g_dht_frames;
+        int32_t tenths = (int32_t)onewire_temperature_raw(
+            (uint8_t)(g_dht_type & OW_FAMILY_MASK), g_dht_raw) * 10;
+        uint32_t mag = (tenths < 0) ? (uint32_t)(-tenths) : (uint32_t)tenths;
+        mag = (mag + 8U) >> 4;
+        g_dht_temp_tenths = (tenths < 0) ? -(int32_t)mag : (int32_t)mag;
+    } else if (st == 2U) {
+        g_dht_have_raw = 1U;
+        g_dht_checksum_ok = 0U;
         g_dht_status = 2U;
         g_dht_last_status = 2U;
         ++g_dht_errors;
@@ -1023,22 +1065,35 @@ static void pot_screen_update(void)
 
 /* -------------------- DHT screen updates -------------------- */
 
-static uint8_t label_value_x(const char *label)
+#define LABEL_VALUE_X(label) ((uint8_t)(4U + (sizeof(label) - 1U) * 6U + 6U))
+
+static const char *sensor_type_text(void)
 {
-    return (uint8_t)(4U + ui_text_cells(label) * 6U + 6U);
+    if (g_dht_type == DHT_TYPE_DHT11) {
+        return STR_TEST_DHT11;
+    }
+    if (g_dht_type == DHT_TYPE_DHT22) {
+        return STR_TEST_DHT22;
+    }
+    return "--";
 }
 
 static void dht_info_screen_update(void)
 {
     if (g_info_bg_valid == 0U) {
-        ui_draw_manual_info_backdrop(STR_DHT_INFO_TITLE,
-                                     STR_ZENER_BACK_HINT);
+        const char *title = mode_is_ow(g_mode)
+            ? onewire_model_name(g_dht_type)
+            : STR_DHT_INFO_TITLE;
+        ui_draw_manual_info_backdrop(title, STR_ZENER_BACK_HINT);
         draw_badge();
         g_info_bg_valid = 1U;
         for (uint8_t i = 0U; i < 6U; ++i) {
             g_info_lines[i][0] = '\0';
         }
-        text_at(4U, 28U, STR_DHT_TYPE_LABEL, MANUAL_FG);
+        text_at(4U, 28U,
+                mode_is_ow(g_mode) ? STR_DHT_SERIAL_LABEL
+                                   : STR_DHT_TYPE_LABEL,
+                MANUAL_FG);
         text_at(4U, 42U, STR_DHT_PINS_LABEL, MANUAL_FG);
         text_at(4U, 56U, STR_DHT_RAW_LABEL, MANUAL_FG);
         text_at(4U, 70U, STR_DHT_CHECK_LABEL, MANUAL_FG);
@@ -1049,16 +1104,22 @@ static void dht_info_screen_update(void)
     char val[24];
     uint8_t n = 0U;
 
-    const char *type_s = "--";
-    if (g_dht_type == DHT_TYPE_DHT11) {
-        type_s = STR_TEST_DHT11;
-    } else if (g_dht_type == DHT_TYPE_DHT22) {
-        type_s = STR_TEST_DHT22;
+    if (mode_is_ow(g_mode)) {
+        if (g_dht_detected != 0U) {
+            onewire_format_serial(g_ow_rom, val);
+        } else {
+            ui_text_append(val, &n, "--", 21U);
+        }
+        patch_field(g_info_lines[0], sizeof(g_info_lines[0]), val,
+                    LABEL_VALUE_X(STR_DHT_SERIAL_LABEL), 28U);
+    } else {
+        const char *type_s = sensor_type_text();
+        patch_field(g_info_lines[0], sizeof(g_info_lines[0]), type_s,
+                    LABEL_VALUE_X(STR_DHT_TYPE_LABEL), 28U);
     }
-    patch_field(g_info_lines[0], sizeof(g_info_lines[0]), type_s,
-                label_value_x(STR_DHT_TYPE_LABEL), 28U);
 
     line[0] = '\0';
+    n = 0U;
     if (g_dht_detected != 0U) {
         for (uint8_t role = 0U; role < 3U; ++role) {
             if (role != 0U) {
@@ -1075,22 +1136,17 @@ static void dht_info_screen_update(void)
         ui_text_append(line, &n, "--", 21U);
     }
     patch_field(g_info_lines[1], sizeof(g_info_lines[1]), line,
-                label_value_x(STR_DHT_PINS_LABEL), 42U);
+                LABEL_VALUE_X(STR_DHT_PINS_LABEL), 42U);
 
     line[0] = '\0';
     n = 0U;
     if (g_dht_have_raw != 0U) {
-        static const char hex[] = "0123456789ABCDEF";
-        for (uint8_t i = 0U; i < 5U; ++i) {
-            line[n++] = hex[(g_dht_raw[i] >> 4) & 0x0fU];
-            line[n++] = hex[g_dht_raw[i] & 0x0fU];
-        }
-        line[n] = '\0';
+        n = ui_format_hex(line, g_dht_raw, 5U);
     } else {
         ui_text_append(line, &n, "--", 21U);
     }
     patch_field(g_info_lines[2], sizeof(g_info_lines[2]), line,
-                label_value_x(STR_DHT_RAW_LABEL), 56U);
+                LABEL_VALUE_X(STR_DHT_RAW_LABEL), 56U);
 
     line[0] = '\0';
     n = 0U;
@@ -1100,7 +1156,7 @@ static void dht_info_screen_update(void)
         ui_text_append(line, &n, g_dht_checksum_ok ? STR_STATUS_OK : STR_STATUS_ERR, 21U);
     }
     patch_field(g_info_lines[3], sizeof(g_info_lines[3]), line,
-                label_value_x(STR_DHT_CHECK_LABEL), 70U);
+                LABEL_VALUE_X(STR_DHT_CHECK_LABEL), 70U);
 
     line[0] = '\0';
     n = 0U;
@@ -1110,7 +1166,7 @@ static void dht_info_screen_update(void)
     ui_format_u32(g_dht_errors, val);
     ui_text_append(line, &n, val, 21U);
     patch_field(g_info_lines[4], sizeof(g_info_lines[4]), line,
-                label_value_x(STR_DHT_FRAMES_ERR), 84U);
+                LABEL_VALUE_X(STR_DHT_FRAMES_ERR), 84U);
 
     line[0] = '\0';
     n = 0U;
@@ -1126,7 +1182,7 @@ static void dht_info_screen_update(void)
     }
     ui_text_append(line, &n, last_s, 21U);
     patch_field(g_info_lines[5], sizeof(g_info_lines[5]), line,
-                label_value_x(STR_DHT_LAST_LABEL), 98U);
+                LABEL_VALUE_X(STR_DHT_LAST_LABEL), 98U);
 }
 
 static void dht_screen_update(void)
@@ -1167,10 +1223,16 @@ static void dht_screen_update(void)
         g_dht_drawn_hum[0] = '\0';
         g_dht_drawn_temp[0] = '\0';
         if (state == 1U) {
-            ui_draw_text_centered(86U, STR_DHT_DETECTING, MANUAL_DIM);
+            ui_draw_text_centered(86U,
+                                  g_dht_detected ? STR_MEASURING
+                                                 : STR_DHT_DETECTING,
+                                  MANUAL_DIM);
         } else if (state == 2U) {
             const char *err = (g_dht_status == 2U) ? STR_DHT_CHECKSUM : STR_DHT_NO_RESP;
             ui_draw_text_centered(86U, err, MANUAL_FG);
+        } else if (mode_is_ow(g_mode)) {
+            text_at(4U, 95U, STR_DHT_TEMP, MANUAL_DIM);
+            text_at(112U, 95U, "C", MANUAL_DIM);
         } else {
             text_at(4U, 80U, STR_DHT_HUMIDITY, MANUAL_DIM);
             text_at(4U, 95U, STR_DHT_TEMP, MANUAL_DIM);
@@ -1183,7 +1245,8 @@ static void dht_screen_update(void)
     if (g_dht_drawn_recheck != recheck_code) {
         lcr_lcd_fill_rect(0U, 112U, 128U, 15U, MANUAL_BG);
         ui_draw_text_centered(114U,
-                              recheck ? STR_DHT_RECHECK_HINT : STR_HOLD_INFO_HINT,
+                              recheck ? STR_DHT_RECHECK_HINT
+                                      : STR_HOLD_INFO_HINT,
                               MANUAL_FG);
         g_dht_drawn_recheck = recheck_code;
     }
@@ -1191,11 +1254,13 @@ static void dht_screen_update(void)
         return;
     }
     char num[12];
-    format_tenths((int32_t)g_dht_humi_tenths, num);
-    if (!ui_text_same(g_dht_drawn_hum, num)) {
-        lcr_lcd_fill_rect(64U, 80U, 42U, 12U, MANUAL_BG);
-        text_at(68U, 80U, num, MANUAL_FG);
-        ui_text_copy(g_dht_drawn_hum, num, sizeof(g_dht_drawn_hum));
+    if (!mode_is_ow(g_mode)) {
+        format_tenths((int32_t)g_dht_humi_tenths, num);
+        if (!ui_text_same(g_dht_drawn_hum, num)) {
+            lcr_lcd_fill_rect(64U, 80U, 42U, 12U, MANUAL_BG);
+            text_at(68U, 80U, num, MANUAL_FG);
+            ui_text_copy(g_dht_drawn_hum, num, sizeof(g_dht_drawn_hum));
+        }
     }
     format_tenths(g_dht_temp_tenths, num);
     if (!ui_text_same(g_dht_drawn_temp, num)) {
@@ -1210,7 +1275,7 @@ static void refresh_screen(void)
     if (g_pc_mode != 0U) {
         return;
     }
-    if (mode_is_dht(g_mode)) {
+    if (mode_is_sensor(g_mode)) {
         dht_screen_update();
     } else if (g_mode == (uint8_t)MANUAL_MODE_POT) {
         pot_screen_update();
@@ -1233,17 +1298,36 @@ static void service_dht(uint32_t now)
             dht_power_candidate(now);
             return;
         }
-        uint8_t bytes[5];
-        dht_status_t st = DHT_TIMEOUT;
-        bool ok = dht_read(bytes, &st);
-        if (ok || st == DHT_CHECKSUM) {
-            g_dht_last_pinout = g_dht_pinout;
-            g_dht_last_valid = 1U;
-            g_dht_detected = 1U;
-            dht_record_result(bytes, st);
-            g_next_tick = board_tick_5ms() + dht_period_ticks();
-            refresh_screen();
-            return;
+        if (mode_is_ow(g_mode)) {
+            uint8_t rom[OW_ROM_SIZE];
+            if (onewire_probe(rom)) {
+                for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+                    g_ow_rom[i] = rom[i];
+                }
+                g_dht_last_pinout = g_dht_pinout;
+                g_dht_last_valid = 1U;
+                g_dht_detected = 1U;
+                g_dht_type = (uint8_t)(OW_TYPE_FLAG | rom[0]);
+                g_dht_status = DHT_DETECTING_STATUS;
+                g_info_bg_valid = 0U;
+                (void)onewire_start_convert();
+                g_next_tick = board_tick_5ms() + OW_PERIOD_TICKS;
+                refresh_screen();
+                return;
+            }
+        } else {
+            uint8_t bytes[5];
+            dht_status_t st = DHT_TIMEOUT;
+            bool ok = dht_read(bytes, &st);
+            if (ok || st == DHT_CHECKSUM) {
+                g_dht_last_pinout = g_dht_pinout;
+                g_dht_last_valid = 1U;
+                g_dht_detected = 1U;
+                dht_record_result(bytes, st);
+                g_next_tick = board_tick_5ms() + dht_period_ticks();
+                refresh_screen();
+                return;
+            }
         }
         dht_power_off();
         g_dht_powered = 0U;
@@ -1264,6 +1348,46 @@ static void service_dht(uint32_t now)
         return;
     }
 
+    if (mode_is_ow(g_mode)) {
+        uint8_t rom[OW_ROM_SIZE];
+        if (!onewire_probe(rom)) {
+            g_dht_status = (uint8_t)DHT_TIMEOUT;
+            g_dht_last_status = 1U;
+            ++g_dht_errors;
+            g_next_tick = board_tick_5ms() + OW_PERIOD_TICKS;
+            refresh_screen();
+            return;
+        }
+        bool changed = false;
+        for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+            if (g_ow_rom[i] != rom[i]) {
+                changed = true;
+                g_ow_rom[i] = rom[i];
+            }
+        }
+        if (changed) {
+            g_dht_type = (uint8_t)(OW_TYPE_FLAG | rom[0]);
+            g_dht_have_raw = 0U;
+            g_dht_checksum_ok = 0U;
+            g_dht_temp_tenths = 0L;
+            for (uint8_t i = 0U; i < 9U; ++i) {
+                g_dht_raw[i] = 0U;
+            }
+            g_dht_status = DHT_DETECTING_STATUS;
+            g_dht_last_status = 4U;
+            g_info_bg_valid = 0U;
+            (void)onewire_start_convert();
+            g_next_tick = board_tick_5ms() + OW_PERIOD_TICKS;
+            refresh_screen();
+            return;
+        }
+        uint8_t st = onewire_read_scratchpad(g_dht_raw);
+        ow_record_result(st);
+        (void)onewire_start_convert();
+        g_next_tick = board_tick_5ms() + OW_PERIOD_TICKS;
+        refresh_screen();
+        return;
+    }
     uint8_t bytes[5];
     dht_status_t st = DHT_TIMEOUT;
     (void)dht_read(bytes, &st);
@@ -1314,7 +1438,7 @@ static void activate(uint8_t mode, uint32_t now)
     g_dht_last_status = 4U;
     g_dht_humi_tenths = 0UL;
     g_dht_temp_tenths = 0L;
-    for (uint8_t i = 0U; i < 5U; ++i) {
+    for (uint8_t i = 0U; i < 9U; ++i) {
         g_dht_raw[i] = 0U;
     }
     reset_accumulator();
@@ -1322,7 +1446,7 @@ static void activate(uint8_t mode, uint32_t now)
     lcr_buzzer_hold(false);
     frontend_enable();
     lcr_delay_ms(5U);
-    if (mode_is_dht(mode)) {
+    if (mode_is_sensor(mode)) {
         g_dht_powered = 0U;
         dht_begin_detection(now);
     } else {
@@ -1344,6 +1468,9 @@ void manual_stop(void)
         g_dht_powered = 0U;
     }
     g_dht_type = DHT_TYPE_UNKNOWN;
+    for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+        g_ow_rom[i] = 0U;
+    }
     g_dht_detected = 0U;
     g_dht_detect_step = 0U;
     g_dht_off_pending = 0U;
@@ -1372,7 +1499,7 @@ bool manual_handle_mode_short(void)
     if (g_active == 0U) {
         return false;
     }
-    if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT)) {
+    if (!(mode_is_sensor(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT)) {
         return false;
     }
     g_info_page = (g_info_page != 0U) ? 0U : 1U;
@@ -1388,7 +1515,7 @@ static void set_hold_state(uint8_t want, uint32_t now)
     g_hold = (want != 0U) ? 1U : 0U;
     if (g_hold != 0U) {
         lcr_buzzer_hold(false);
-        if (mode_is_dht(g_mode) && g_dht_powered != 0U) {
+        if (mode_is_sensor(g_mode) && g_dht_powered != 0U) {
             dht_power_off();
             g_dht_powered = 0U;
         }
@@ -1400,7 +1527,7 @@ static void set_hold_state(uint8_t want, uint32_t now)
         g_live_rescan_tick = 0UL;
         frontend_enable();
         lcr_delay_ms(5U);
-        if (mode_is_dht(g_mode)) {
+        if (mode_is_sensor(g_mode)) {
             g_dht_powered = 0U;
             dht_begin_detection(now);
         } else {
@@ -1420,7 +1547,7 @@ void manual_toggle_hold(void)
         return;
     }
     uint32_t now = board_tick_5ms();
-    if (mode_is_dht(g_mode) && g_hold == 0U
+    if (mode_is_sensor(g_mode) && g_hold == 0U
         && g_dht_status == (uint8_t)DHT_TIMEOUT) {
         frontend_enable();
         lcr_delay_ms(5U);
@@ -1468,12 +1595,15 @@ __attribute__((noinline)) static uint8_t *mp_le(uint8_t *p, uint32_t lo, uint32_
 
 uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
 {
-    if (g_active == 0U || function < 3U || function > 6U
-        || g_mode != (uint8_t)(function - 2U)) {
+    uint8_t mode = (function == 8U) ? (uint8_t)MANUAL_MODE_ONEWIRE
+                                    : (uint8_t)(function - 2U);
+    if (g_active == 0U
+        || ((function < 3U || function > 6U) && function != 8U)
+        || g_mode != mode) {
         return 0U;
     }
     uint8_t *p = out;
-    if (mode_is_dht(g_mode)) {
+    if (mode_is_sensor(g_mode)) {
         uint8_t flags = 0U;
         if (g_dht_status == DHT_DETECTING_STATUS) {
             flags |= 0x01U;
@@ -1491,7 +1621,8 @@ uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
             flags |= 0x10U;
         }
         *p++ = flags;
-        *p++ = g_dht_type;
+        *p++ = mode_is_ow(g_mode) ? (uint8_t)(g_dht_type & OW_FAMILY_MASK)
+                                  : g_dht_type;
         *p++ = g_dht_last_status;
         if (g_dht_detected != 0U) {
             *p++ = g_dht_pinout.vdd;
@@ -1502,13 +1633,21 @@ uint8_t manual_pc_payload(uint8_t function, uint8_t *out)
             *p++ = 0U;
             *p++ = 0U;
         }
-        p = mp_le(p, (uint16_t)g_dht_humi_tenths, 0U, 2U);
-        p = mp_le(p, (uint16_t)(int16_t)g_dht_temp_tenths, 0U, 2U);
-        for (uint8_t i = 0U; i < 5U; ++i) {
+        if (!mode_is_ow(g_mode)) {
+            p = mp_le(p, (uint16_t)g_dht_humi_tenths, 0U, 2U);
+            p = mp_le(p, (uint16_t)(int16_t)g_dht_temp_tenths, 0U, 2U);
+        }
+        uint8_t raw_len = mode_is_ow(g_mode) ? 9U : 5U;
+        for (uint8_t i = 0U; i < raw_len; ++i) {
             *p++ = g_dht_raw[i];
         }
         p = mp_le(p, g_dht_frames, 0U, 4U);
         p = mp_le(p, g_dht_errors, 0U, 4U);
+        if (mode_is_ow(g_mode)) {
+            for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {
+                *p++ = g_ow_rom[i];
+            }
+        }
         return (uint8_t)(p - out);
     }
     if (g_mode == (uint8_t)MANUAL_MODE_POT) {
@@ -1602,7 +1741,7 @@ uint8_t manual_active_mode(void)
 
 void manual_start(uint8_t mode)
 {
-    if (mode <= (uint8_t)MANUAL_MODE_NONE || mode > (uint8_t)MANUAL_MODE_DHT) {
+    if (mode <= (uint8_t)MANUAL_MODE_NONE || mode > (uint8_t)MANUAL_MODE_ONEWIRE) {
         return;
     }
     manual_stop();
@@ -1622,7 +1761,7 @@ void manual_service(uint32_t now)
     if (g_hold != 0U) {
         return;
     }
-    if (mode_is_dht(mode)) {
+    if (mode_is_sensor(mode)) {
         service_dht(now);
         return;
     }

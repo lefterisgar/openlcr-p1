@@ -35,7 +35,7 @@
 #define CMD_IR_RESET       0x2AU
 #define CMD_READ_CHUNK     0x40U
 
-#define PC_CAPABILITIES 0x000007FFU
+#define PC_CAPABILITIES 0x000087FFU
 #define PC_ENGINE_LAYOUT 1U
 #define REGION_ENGINE_RAW 0x01U
 
@@ -176,10 +176,17 @@ static uint8_t handle_settings_set(const uint8_t *req, uint8_t *out)
     return 2U;
 }
 
+static bool is_manual_function(uint8_t fn)
+{
+    return (fn >= PC_FUNCTION_CONTINUITY && fn <= PC_FUNCTION_DHT)
+        || fn == PC_FUNCTION_ONEWIRE;
+}
+
 static uint8_t handle_function_start(const uint8_t *req, uint8_t *out)
 {
     uint8_t fn = req[0];
-    if (fn < PC_FUNCTION_COMPONENT || fn > PC_FUNCTION_IR) {
+    if (fn < PC_FUNCTION_COMPONENT
+        || (fn > PC_FUNCTION_IR && fn != PC_FUNCTION_ONEWIRE)) {
         return fail(out, PC_STATUS_BAD_ARG);
     }
     if (fn == PC_FUNCTION_COMPONENT || fn == PC_FUNCTION_ZENER) {
@@ -207,7 +214,7 @@ static uint8_t handle_result_get(uint8_t *out)
 static uint8_t handle_manual_get(uint8_t *out)
 {
     uint8_t fn = pc_link_app_get_function();
-    if (fn < PC_FUNCTION_CONTINUITY || fn > PC_FUNCTION_DHT) {
+    if (!is_manual_function(fn)) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
     uint8_t *p = out;
@@ -222,7 +229,7 @@ static uint8_t handle_manual_get(uint8_t *out)
 static uint8_t handle_manual_hold(const uint8_t *req, uint8_t *out)
 {
     uint8_t fn = pc_link_app_get_function();
-    if (fn < PC_FUNCTION_CONTINUITY || fn > PC_FUNCTION_DHT) {
+    if (!is_manual_function(fn)) {
         return fail(out, PC_STATUS_BAD_STATE);
     }
     if (req[0] > 1U) {

@@ -231,10 +231,11 @@ uint8_t pc_link_app_function_start(uint8_t function)
         pc_acquire(function == PC_FUNCTION_ZENER);
         return PC_STATUS_OK;
     }
-    if (function < PC_FUNCTION_CONTINUITY || function > PC_FUNCTION_IR) {
+    if (function == PC_FUNCTION_ONEWIRE) {
+        manual_start((uint8_t)MANUAL_MODE_ONEWIRE);
+    } else if (function < PC_FUNCTION_CONTINUITY || function > PC_FUNCTION_IR) {
         return PC_STATUS_BAD_ARG;
-    }
-    if (function == PC_FUNCTION_IR) {
+    } else if (function == PC_FUNCTION_IR) {
         ir_reset_info();
         ir_arm();
     } else {

@@ -58,6 +58,7 @@ class CLogicHostTests(unittest.TestCase):
                 str(src("math.c")),
                 str(src("settings.c")),
                 str(src("dht_decode.c")),
+                str(src("onewire.c")),
                 str(src("ui_text.c")),
                 str(src("pc_codec.c")),
                 str(src("crc.c")),
@@ -136,7 +137,7 @@ class CFirmwareBuildTests(unittest.TestCase):
                 self.assertNotIn(old, raw)
             for item in (b"Tools", b"Measurements", b"Settings", b"Continuity", b"Threshold",
                          b"Buzzer", b"Auto-off",
-                         b"Diagnostics", b"Restore defaults", b"About",
+                         b"Diagnostics", b"Restore defaults", b"About", b"1-Wire",
                          b"TEST:OK ZENER:Next", b"TEST:OK ZENER:Back",
                          b"Reset all data?", b"Scale:", b"T21:", b"T20:",
                          b"T10:", b"30s", b"60s", b"120s", b"300s",
@@ -239,6 +240,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn('#define STR_MANUAL_HINT "TEST: Hold/Resume"', strings)
         self.assertIn('#define STR_DHT_DETECTING "Detecting pinout..."', strings)
         self.assertIn('#define STR_TEST_DHT "DHT"', strings)
+        self.assertIn('#define STR_TEST_ONEWIRE "1-Wire"', strings)
         self.assertIn('#define STR_DHT_RECHECK_HINT "TEST: Recheck"', strings)
         self.assertIn('#define STR_MANUAL_THRESH "Threshold:"', strings)
         self.assertNotIn("STR_MENU_THRESHOLD", strings)
@@ -411,11 +413,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         )[1].split("};", 1)[0]
         self.assertEqual(
             re.findall(r"STR_[A-Z0-9_]+", measurement_block),
-            ["STR_CONTINUITY", "STR_TEST_LIVER", "STR_POT_TITLE", "STR_TEST_DHT"],
+            ["STR_CONTINUITY", "STR_TEST_LIVER", "STR_POT_TITLE",
+             "STR_TEST_DHT", "STR_TEST_ONEWIRE"],
         )
         self.assertIn(
             '_Static_assert((uint8_t)MANUAL_MODE_CONTINUITY == 1U\n'
-            '               && (uint8_t)MANUAL_MODE_DHT == MEASUREMENT_COUNT,\n'
+            '               && (uint8_t)MANUAL_MODE_ONEWIRE == MEASUREMENT_COUNT,\n'
             '               "measurement menu order must match manual_mode_t");',
             menu,
         )
@@ -507,6 +510,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         settings_h = header("settings.h").read_text(encoding="utf-8")
         settings_c = src("settings.c").read_text(encoding="utf-8")
         self.assertIn("MANUAL_MODE_DHT = 4", header("manual.h").read_text(encoding="utf-8"))
+        self.assertIn("MANUAL_MODE_ONEWIRE = 5", header("manual.h").read_text(encoding="utf-8"))
         self.assertNotIn("SETTINGS_TEST", settings_h)
         self.assertNotIn("candidate.test_mode == 5U", settings_c)
         self.assertNotIn("STR_TEST_DHT22", menu)
@@ -524,8 +528,12 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("lcr_lcd_fill_rect(64U, 95U, 42U, 12U, MANUAL_BG);", manual)
         self.assertIn('text_at(112U, 80U, "%", MANUAL_DIM);', manual)
         self.assertIn('text_at(112U, 95U, "C", MANUAL_DIM);', manual)
-        self.assertIn("label_value_x", manual)
-        self.assertIn("text_at(4U, 28U, STR_DHT_TYPE_LABEL, MANUAL_FG);", manual)
+        self.assertIn("LABEL_VALUE_X", manual)
+        self.assertIn("text_at(4U, 28U,\n"
+                      "                mode_is_ow(g_mode) ? STR_DHT_SERIAL_LABEL\n"
+                      "                                   : STR_DHT_TYPE_LABEL,\n"
+                      "                MANUAL_FG);", manual)
+        self.assertIn("title = onewire_model_name(type);", render)
         self.assertNotIn("STR_DHT_PINOUT", manual + render)
         self.assertIn("kPadX[3]", render)
         self.assertIn("ui_draw_dht_background", render)
@@ -764,10 +772,39 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertNotIn("wiper_drop", manual)
         self.assertNotIn("g_dht_try_strong", manual)
         self.assertNotIn("g_dht_lock_strong", manual)
-        self.assertIn("g_dht_raw[5]", manual)
+        self.assertIn("g_dht_raw[9]", manual)
         self.assertIn("g_dht_checksum_ok", manual)
         self.assertNotIn("strong_pullup", dht)
         self.assertIn("dht_record_result", manual)
+        onewire_c = src("onewire.c").read_text(encoding="utf-8")
+        onewire_h = header("onewire.h").read_text(encoding="utf-8")
+        self.assertIn("onewire_probe", dht + onewire_h)
+        self.assertIn("onewire_start_convert", dht)
+        self.assertIn("onewire_read_scratchpad", dht)
+        self.assertIn("onewire_crc8", onewire_c)
+        self.assertIn("OW_FAMILY_DS18B20", onewire_c)
+        self.assertIn("onewire_validate_rom(rom)", dht)
+        self.assertIn("g_ow_rom[OW_ROM_SIZE]", manual)
+        self.assertIn("onewire_format_serial(g_ow_rom, val)", manual)
+        self.assertIn("STR_DHT_SERIAL_LABEL", manual)
+        self.assertIn("onewire_model_name", manual + render)
+        self.assertIn("kOwModels", onewire_c)
+        self.assertIn("DS18B20", onewire_c)
+        self.assertIn("if (changed) {", manual)
+        self.assertIn("for (uint8_t i = 0U; i < OW_ROM_SIZE; ++i) {\n                *p++ = g_ow_rom[i];", manual)
+        self.assertIn("ow_delay_us(2U);\n    ow_line_release();\n    ow_delay_us(8U);\n    bool bit = data_high();", dht)
+        self.assertIn("} else {\n        ow_delay_us(60U);\n        ow_line_release();\n        ow_delay_us(10U);", dht)
+        self.assertIn("SYSTICK_CTRL = 5;", dht)
+        self.assertIn("uint32_t limit = us * 48UL;", dht)
+        self.assertIn("ow_line_low();", dht)
+        self.assertIn("ow_line_release();", dht)
+        self.assertIn("ow_setup_pins();", dht)
+        self.assertIn("onewire_crc8(rom, 7U) == rom[7]", onewire_c)
+        self.assertNotIn("onewire_crc8(rom, 8U)", dht)
+        self.assertNotIn("return present && data_high();", dht)
+        self.assertIn("ow_delay_us(480U);\n    return data_high();", dht)
+        self.assertIn("PC_FUNCTION_ONEWIRE", src("pc_link.c").read_text(encoding="utf-8") + header("pc_link.h").read_text(encoding="utf-8") + main)
+        self.assertIn("0x000087FFU", src("pc_link.c").read_text(encoding="utf-8"))
         self.assertIn("STR_POT_TITLE", render)
         self.assertIn("ui_draw_header", render)
         self.assertNotIn("screen_header", render)
@@ -806,7 +843,7 @@ class CFirmwareBuildTests(unittest.TestCase):
         self.assertIn("UI_FONT_GLYPHS 76U", header("ui_assets.h").read_text(encoding="utf-8"))
         self.assertIn("g_ui_font_index", src("ui_assets.c").read_text(encoding="utf-8"))
         self.assertNotIn("resistance_info_screen_update", manual)
-        self.assertIn("if (!(mode_is_dht(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT))", manual)
+        self.assertIn("if (!(mode_is_sensor(g_mode) || g_mode == (uint8_t)MANUAL_MODE_POT))", manual)
         self.assertIn("probe_pin_sample(", measure)
         self.assertNotIn("pin_check_sample", extra)
         adc_src = src("adc.c").read_text(encoding="utf-8")

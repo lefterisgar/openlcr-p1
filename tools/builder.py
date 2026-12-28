@@ -162,7 +162,7 @@ def build(directory, verbose=False, build_date=None):
                     "ir.c", "ir_decode.c", "nec_decode.c", "dht.c",
                     "dht_decode.c", "settings.c", "storage.c", "math.c",
                     "inputs.c", "runtime.c", "ui_assets.c", "ui_text.c",
-                    "inductance_tables.c", "probe.c", "calibration.c",
+                    "inductance_tables.c", "probe.c", "calibration.c", "onewire.c",
                     "adc.c", "board.c", "lcd.c", "pc_codec.c", "pc_link.c"}
         for source in src_files():
             obj = tmpdir / (source.stem + ".o")
